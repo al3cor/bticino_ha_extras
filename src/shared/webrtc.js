@@ -112,6 +112,8 @@ export class BticinoCallSession {
     // the first offer answers a ring (see moveH264To96); a reconnect after it
     // is an ordinary live view, where the intercom follows our numbers
     this._answersRing = !!answersRing;
+    // a call opened on a ring; see _scheduleReconnect
+    this._ringCall = !!answersRing;
     // asking for the microphone up front costs a prompt; a card whose own
     // option says not to can leave it to the button
     this.autoMic = autoMic !== false;
@@ -208,6 +210,7 @@ export class BticinoCallSession {
         const state = this._pc?.connectionState;
         if (state === 'connected') {
           this._reconnects = 0;
+          this._everLive = true;
           this._reportConnected();
           this._set(CALL_STATE.LIVE);
           this._sendAnswer();
@@ -402,6 +405,14 @@ export class BticinoCallSession {
 
   _scheduleReconnect() {
     if (!this._wanted || this._reconnectTimer) return;
+    if (this._ringCall && !this._everLive) {
+      // The view answered the ring's offer but never connected (on mobile data
+      // that needs the relay). Another attempt would be an ordinary live
+      // view, which the intercom refuses while it rings ("Max number of peers
+      // reached"), so say what actually went wrong instead.
+      this._fail('ring connection failed');
+      return;
+    }
     this._reconnects += 1;
     if (this._reconnects > this.maxReconnects) {
       this._fail('connection lost');

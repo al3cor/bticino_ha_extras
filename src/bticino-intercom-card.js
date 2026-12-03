@@ -233,6 +233,8 @@ const ERROR_MESSAGES = {
   'Signaling socket': 'Lost connection to Home Assistant.',
   'No access token': 'Authentication token not available. Try reloading the page.',
   'Connection lost': 'Connection lost after multiple retries.',
+  'Ring connection failed':
+    'Could not reach the intercom to answer the ring. On mobile data this needs the relay server; try again or answer from the official app.',
 };
 
 // What the call asks the card to tell the user, which is not an error state.

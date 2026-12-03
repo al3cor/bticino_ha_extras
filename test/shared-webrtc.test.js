@@ -556,3 +556,30 @@ test('an answer during a live preview is sent at once', async () => {
   assert.equal(unmutes(hass).length, 1);
   call.stop();
 });
+
+// --- a ring that cannot connect is reported, not retried as a live view ---
+
+test('a ring call that never connects fails clearly instead of offering again', async () => {
+  const hass = fakeHass();
+  const call = newCall(hass, { autoMic: false, answersRing: true });
+  call.start();
+  await answer(hass, 'session-1');
+  peers.at(-1).becomes('failed');
+  await settle();
+  assert.equal(call.state, CALL_STATE.ERROR);
+  assert.equal(call.error, 'ring connection failed');
+  assert.equal(hass.subscriptions.length, 1, 'no second offer while the intercom rings');
+  assert.equal(hass.subscriptions[0].unsubscribed, true, 'the slot is handed back');
+});
+
+test('a ring call that was live may still reconnect after a drop', async () => {
+  const hass = fakeHass();
+  const call = newCall(hass, { autoMic: false, answersRing: true });
+  call.start();
+  await answer(hass, 'session-1');
+  peers.at(-1).becomes('connected');
+  peers.at(-1).becomes('disconnected');
+  await settle();
+  assert.equal(call.state, CALL_STATE.RECONNECTING);
+  call.stop();
+});
