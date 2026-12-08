@@ -489,6 +489,7 @@ const CARD_STYLES = `
   .error-overlay .error-icon { width: 40px; height: 40px; fill: #ef5350; }
   /* nobody picking up the monitor is not a fault: no red, no exclamation */
   .error-overlay .unanswered-icon, .error-overlay .error-sub { display: none; }
+  .error-overlay.unanswered { background: var(--secondary-background-color, #1c1c1c); }
   .error-overlay.unanswered .error-icon { display: none; }
   .error-overlay.unanswered .unanswered-icon {
     display: block; --mdc-icon-size: 44px; color: var(--secondary-text-color, #9e9e9e);
@@ -1808,8 +1809,10 @@ class BticinoIntercomCard extends HTMLElement {
     // nobody picking up the indoor monitor is not a fault of the device: it
     // stops ringing on its own after about 30 s (its terminate), or our wait ends
     const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
-    // the call is over: no hang-up left to offer, the bar gets its actions back
+    // the call is over: no hang-up left to offer, the bar gets its actions back,
+    // and nothing is connecting any more
     this.shadowRoot?.querySelector('ha-card')?.classList.remove('home-call');
+    this.shadowRoot?.getElementById('connecting-overlay')?.classList.remove('visible');
     overlay?.classList.toggle('unanswered', unanswered);
     const subEl = this.shadowRoot?.getElementById('error-sub');
     if (subEl) subEl.textContent = unanswered ? _t('home_call_no_answer_sub', this._lang) : '';

@@ -124,6 +124,7 @@ test('an unanswered monitor shows no fault: neutral icon and an explanation', as
   instance._showError('terminate');
   const root = instance.shadowRoot;
   assert.ok(root.getElementById('error-overlay').classList.contains('unanswered'));
+  assert.ok(!root.getElementById('connecting-overlay').classList.contains('visible'), 'no connecting rings left');
   assert.equal(
     root.getElementById('error-sub').textContent,
     'Il monitor di casa ha squillato, ma nessuno ha risposto.',
