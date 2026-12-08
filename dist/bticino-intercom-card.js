@@ -15,6 +15,7 @@ var stopTracks = (stream) => {
   for (const track of stream?.getTracks?.() || []) track.stop();
 };
 var SIGNALING_TIMEOUT = 15e3;
+var CALL_HOME_SIGNALING_TIMEOUT = 6e4;
 var TIMEOUTS = { mic: 8e3, resume: 1500 };
 var TIMED_OUT = Symbol("timed out");
 var within = (promise, ms) => {
@@ -63,10 +64,20 @@ var isChromium = () => {
   return !/Safari/i.test(ua);
 };
 var BticinoCallSession = class {
-  constructor(hass, { entityId, wantsVideo, autoMic = true, answersRing = false, maxReconnects = MAX_RECONNECTS, onState, onNotice }) {
+  constructor(hass, {
+    entityId,
+    wantsVideo,
+    autoMic = true,
+    answersRing = false,
+    maxReconnects = MAX_RECONNECTS,
+    signalingTimeout = SIGNALING_TIMEOUT,
+    onState,
+    onNotice
+  }) {
     this.hass = hass;
     this.entityId = entityId;
     this.wantsVideo = !!wantsVideo;
+    this.signalingTimeout = signalingTimeout;
     this._answersRing = !!answersRing;
     this._ringCall = !!answersRing;
     this.autoMic = autoMic !== false;
@@ -222,7 +233,7 @@ var BticinoCallSession = class {
         if (err) reject(err);
         else resolve();
       };
-      this._signalTimer = setTimeout(() => finish(new Error("signaling timeout")), SIGNALING_TIMEOUT);
+      this._signalTimer = setTimeout(() => finish(new Error("signaling timeout")), this.signalingTimeout);
       this.hass.connection.subscribeMessage(
         (event) => {
           if (this._current(attempt)) this._onSignal(event, finish);
@@ -835,7 +846,9 @@ var TRANSLATIONS = {
     call_home: "Home",
     call_external: "Entrance",
     home_call_title: "Indoor monitor",
-    home_call_sub: "Audio call: the entrance is not in this call",
+    home_call_ringing: "Calling the monitor…",
+    home_call_live: "On the line · audio only",
+    home_call_no_answer: "The monitor did not answer.",
     connecting: "Connecting...",
     someone_at_door: "Someone at the door",
     answer: "Answer",
@@ -849,7 +862,9 @@ var TRANSLATIONS = {
     call: "Chiama",
     call_home: "Casa",
     home_call_title: "Monitor di casa",
-    home_call_sub: "Chiamata solo audio: il posto esterno non è in linea",
+    home_call_ringing: "Chiamata al monitor in corso…",
+    home_call_live: "In linea · solo audio",
+    home_call_no_answer: "Il monitor non ha risposto.",
     call_external: "Esterno",
     connecting: "Connessione in corso...",
     someone_at_door: "Qualcuno alla porta",
@@ -1133,6 +1148,13 @@ var CARD_STYLES = `
   }
   ha-card.home-call .home-call-overlay {
     display: flex;
+  }
+  /* the monitor panel says where the call is; no rings over it */
+  ha-card.home-call .connecting-overlay {
+    display: none;
+  }
+  ha-card.home-call .error-overlay {
+    background: var(--secondary-background-color, #1c1c1c);
   }
   .video-area {
     position: relative;
@@ -1761,7 +1783,7 @@ var BticinoIntercomCard = class extends HTMLElement {
           <div class="video-area" id="video-area">
           <video id="video" autoplay playsinline></video>
           <div class="idle-overlay" id="idle-overlay"><ha-icon icon="mdi:doorbell-video" style="--mdc-icon-size:36px;opacity:0.25"></ha-icon><div class="idle-name">${this._esc(this._activeIntercom.name)}</div></div>
-          <div class="home-call-overlay" id="home-call-overlay"><ha-icon icon="mdi:home-sound-in-outline"></ha-icon><div class="home-call-title">${_t("home_call_title", this._lang)}</div><div class="home-call-sub">${_t("home_call_sub", this._lang)}</div></div>
+          <div class="home-call-overlay" id="home-call-overlay"><ha-icon icon="mdi:home-sound-in-outline"></ha-icon><div class="home-call-title">${_t("home_call_title", this._lang)}</div><div class="home-call-sub" id="home-call-sub">${_t("home_call_ringing", this._lang)}</div></div>
           <div class="call-overlay" id="call-overlay"><div class="call-btn">${ICON_PHONE}</div></div>
           <div class="connecting-overlay" id="connecting-overlay">
             <div class="connecting-rings">
@@ -2360,6 +2382,8 @@ var BticinoIntercomCard = class extends HTMLElement {
     if (state === STATE.LIVE) {
       this.shadowRoot?.getElementById("connecting-overlay")?.classList.remove("visible");
     }
+    const homeSub = this.shadowRoot?.getElementById("home-call-sub");
+    if (homeSub) homeSub.textContent = _t(state === STATE.LIVE ? "home_call_live" : "home_call_ringing", this._lang);
     this._updateTabStates();
   }
   _updateTabStates() {
@@ -2386,8 +2410,9 @@ var BticinoIntercomCard = class extends HTMLElement {
     const friendly = Object.entries(ERROR_MESSAGES).find(([key]) => text.toLowerCase().includes(key.toLowerCase()));
     const overlay = this.shadowRoot?.getElementById("error-overlay");
     const msgEl = this.shadowRoot?.getElementById("error-msg");
+    const unanswered = !this._callWantsVideo && /signaling timeout/i.test(text);
     if (overlay && msgEl) {
-      msgEl.textContent = friendly ? friendly[1] : text;
+      msgEl.textContent = unanswered ? _t("home_call_no_answer", this._lang) : friendly ? friendly[1] : text;
       overlay.classList.add("visible");
     }
     this._setState(STATE.ERROR);
@@ -2627,6 +2652,7 @@ var BticinoIntercomCard = class extends HTMLElement {
     const call = new BticinoCallSession(this._hass, {
       entityId: this._callEntity,
       wantsVideo: this._callWantsVideo,
+      ...this._callWantsVideo ? {} : { signalingTimeout: CALL_HOME_SIGNALING_TIMEOUT },
       // this card asks for the microphone up front only when told to
       // (the glass look: only once the user talks, so watching stays silent)
       autoMic: this._glass ? !!this._glassTalk : !!this._config?.auto_mic,
@@ -5747,6 +5773,8 @@ var Bticino100xCard = class extends HTMLElement {
       entityId,
       // the indoor monitor has no camera, so Call Home stays voice only
       wantsVideo: mode === "video",
+      // and a person walks to it: wait as long as the integration does
+      ...mode === "audio" ? { signalingTimeout: CALL_HOME_SIGNALING_TIMEOUT } : {},
       onState: () => {
         if (this._session === session && this._root) this._syncStream();
       },

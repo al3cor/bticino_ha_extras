@@ -9,7 +9,7 @@
  * light, dark and custom themes without a single hard-coded value.
  */
 
-import { BticinoCallSession, CALL_STATE, isChromium } from './shared/webrtc.js';
+import { BticinoCallSession, CALL_HOME_SIGNALING_TIMEOUT, CALL_STATE, isChromium } from './shared/webrtc.js';
 import { VERSION } from './shared/version.js';
 
 const CARD_TYPE = 'bticino-100x-card';
@@ -2320,6 +2320,8 @@ class Bticino100xCard extends HTMLElement {
       entityId,
       // the indoor monitor has no camera, so Call Home stays voice only
       wantsVideo: mode === 'video',
+      // and a person walks to it: wait as long as the integration does
+      ...(mode === 'audio' ? { signalingTimeout: CALL_HOME_SIGNALING_TIMEOUT } : {}),
       onState: () => {
         if (this._session === session && this._root) this._syncStream();
       },

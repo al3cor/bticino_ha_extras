@@ -52,7 +52,7 @@
  * @license MIT
  */
 
-import { BticinoCallSession, CALL_STATE } from './shared/webrtc.js';
+import { BticinoCallSession, CALL_HOME_SIGNALING_TIMEOUT, CALL_STATE } from './shared/webrtc.js';
 import { VERSION } from './shared/version.js';
 import { GLASS_STYLES, OUTCOME_ICON, dayLabel, glassText, parseCallTitle, summarize } from './intercom-glass.js';
 
@@ -71,7 +71,9 @@ const TRANSLATIONS = {
     call_home: 'Home',
     call_external: 'Entrance',
     home_call_title: 'Indoor monitor',
-    home_call_sub: 'Audio call: the entrance is not in this call',
+    home_call_ringing: 'Calling the monitor…',
+    home_call_live: 'On the line · audio only',
+    home_call_no_answer: 'The monitor did not answer.',
     connecting: 'Connecting...',
     someone_at_door: 'Someone at the door',
     answer: 'Answer',
@@ -85,7 +87,9 @@ const TRANSLATIONS = {
     call: 'Chiama',
     call_home: 'Casa',
     home_call_title: 'Monitor di casa',
-    home_call_sub: 'Chiamata solo audio: il posto esterno non è in linea',
+    home_call_ringing: 'Chiamata al monitor in corso…',
+    home_call_live: 'In linea · solo audio',
+    home_call_no_answer: 'Il monitor non ha risposto.',
     call_external: 'Esterno',
     connecting: 'Connessione in corso...',
     someone_at_door: 'Qualcuno alla porta',
@@ -386,6 +390,13 @@ const CARD_STYLES = `
   }
   ha-card.home-call .home-call-overlay {
     display: flex;
+  }
+  /* the monitor panel says where the call is; no rings over it */
+  ha-card.home-call .connecting-overlay {
+    display: none;
+  }
+  ha-card.home-call .error-overlay {
+    background: var(--secondary-background-color, #1c1c1c);
   }
   .video-area {
     position: relative;
@@ -1058,7 +1069,7 @@ class BticinoIntercomCard extends HTMLElement {
           <div class="video-area" id="video-area">
           <video id="video" autoplay playsinline></video>
           <div class="idle-overlay" id="idle-overlay"><ha-icon icon="mdi:doorbell-video" style="--mdc-icon-size:36px;opacity:0.25"></ha-icon><div class="idle-name">${this._esc(this._activeIntercom.name)}</div></div>
-          <div class="home-call-overlay" id="home-call-overlay"><ha-icon icon="mdi:home-sound-in-outline"></ha-icon><div class="home-call-title">${_t('home_call_title', this._lang)}</div><div class="home-call-sub">${_t('home_call_sub', this._lang)}</div></div>
+          <div class="home-call-overlay" id="home-call-overlay"><ha-icon icon="mdi:home-sound-in-outline"></ha-icon><div class="home-call-title">${_t('home_call_title', this._lang)}</div><div class="home-call-sub" id="home-call-sub">${_t('home_call_ringing', this._lang)}</div></div>
           <div class="call-overlay" id="call-overlay"><div class="call-btn">${ICON_PHONE}</div></div>
           <div class="connecting-overlay" id="connecting-overlay">
             <div class="connecting-rings">
@@ -1723,6 +1734,8 @@ class BticinoIntercomCard extends HTMLElement {
     if (state === STATE.LIVE) {
       this.shadowRoot?.getElementById('connecting-overlay')?.classList.remove('visible');
     }
+    const homeSub = this.shadowRoot?.getElementById('home-call-sub');
+    if (homeSub) homeSub.textContent = _t(state === STATE.LIVE ? 'home_call_live' : 'home_call_ringing', this._lang);
 
     this._updateTabStates();
   }
@@ -1755,8 +1768,10 @@ class BticinoIntercomCard extends HTMLElement {
     const friendly = Object.entries(ERROR_MESSAGES).find(([key]) => text.toLowerCase().includes(key.toLowerCase()));
     const overlay = this.shadowRoot?.getElementById('error-overlay');
     const msgEl = this.shadowRoot?.getElementById('error-msg');
+    // nobody picking up the indoor monitor is not a fault of the device
+    const unanswered = !this._callWantsVideo && /signaling timeout/i.test(text);
     if (overlay && msgEl) {
-      msgEl.textContent = friendly ? friendly[1] : text;
+      msgEl.textContent = unanswered ? _t('home_call_no_answer', this._lang) : friendly ? friendly[1] : text;
       overlay.classList.add('visible');
     }
     this._setState(STATE.ERROR);
@@ -2034,6 +2049,7 @@ class BticinoIntercomCard extends HTMLElement {
     const call = new BticinoCallSession(this._hass, {
       entityId: this._callEntity,
       wantsVideo: this._callWantsVideo,
+      ...(this._callWantsVideo ? {} : { signalingTimeout: CALL_HOME_SIGNALING_TIMEOUT }),
       // this card asks for the microphone up front only when told to
       // (the glass look: only once the user talks, so watching stays silent)
       autoMic: this._glass ? !!this._glassTalk : !!this._config?.auto_mic,

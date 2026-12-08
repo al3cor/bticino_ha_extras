@@ -583,3 +583,20 @@ test('a ring call that was live may still reconnect after a drop', async () => {
   assert.equal(call.state, CALL_STATE.RECONNECTING);
   call.stop();
 });
+
+test('a call to the indoor monitor waits for a person, as long as the integration does', async () => {
+  const { CALL_HOME_SIGNALING_TIMEOUT } = await import('../src/shared/webrtc.js');
+  // the integration's CALL_HOME_ANSWER_TIMEOUT_SECONDS
+  assert.equal(CALL_HOME_SIGNALING_TIMEOUT, 60000);
+
+  const hass = fakeHass();
+  const call = newCall(hass, { wantsVideo: false, autoMic: false, maxReconnects: 0, signalingTimeout: 120 });
+  call.start();
+  await until(() => hass.subscriptions.length === 1);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.notEqual(call.state, CALL_STATE.ERROR, 'still ringing the monitor');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(call.state, CALL_STATE.ERROR);
+  assert.match(call.error, /signaling timeout/i);
+  call.stop();
+});

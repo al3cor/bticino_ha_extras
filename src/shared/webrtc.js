@@ -35,6 +35,10 @@ const stopTracks = (stream) => {
 };
 
 const SIGNALING_TIMEOUT = 15000;
+// A call to the indoor monitor (Call Home) is answered by a person walking to
+// it, not by the device: wait as long as the integration does
+// (CALL_HOME_ANSWER_TIMEOUT_SECONDS), or the monitor stops ringing after 15 s.
+export const CALL_HOME_SIGNALING_TIMEOUT = 60000;
 // Browser promises that may never settle on an iPhone: a microphone request
 // and resuming an AudioContext outside a tap. The call goes on without them.
 export const TIMEOUTS = { mic: 8000, resume: 1500 };
@@ -104,11 +108,21 @@ export const isChromium = () => {
 export class BticinoCallSession {
   constructor(
     hass,
-    { entityId, wantsVideo, autoMic = true, answersRing = false, maxReconnects = MAX_RECONNECTS, onState, onNotice },
+    {
+      entityId,
+      wantsVideo,
+      autoMic = true,
+      answersRing = false,
+      maxReconnects = MAX_RECONNECTS,
+      signalingTimeout = SIGNALING_TIMEOUT,
+      onState,
+      onNotice,
+    },
   ) {
     this.hass = hass;
     this.entityId = entityId;
     this.wantsVideo = !!wantsVideo;
+    this.signalingTimeout = signalingTimeout;
     // the first offer answers a ring (see moveH264To96); a reconnect after it
     // is an ordinary live view, where the intercom follows our numbers
     this._answersRing = !!answersRing;
@@ -295,7 +309,7 @@ export class BticinoCallSession {
         if (err) reject(err);
         else resolve();
       };
-      this._signalTimer = setTimeout(() => finish(new Error('signaling timeout')), SIGNALING_TIMEOUT);
+      this._signalTimer = setTimeout(() => finish(new Error('signaling timeout')), this.signalingTimeout);
 
       this.hass.connection
         .subscribeMessage(

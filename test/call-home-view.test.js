@@ -78,6 +78,16 @@ test('a still asked for at rest does not land on a call to the monitor', async (
   assert.equal(instance.shadowRoot.getElementById('video-area').style.backgroundImage, '');
 });
 
+test('the monitor panel says when the monitor is on the line', async () => {
+  const { instance } = card();
+  delete instance._setState; // the card's own state handling
+  instance._startCall('home');
+  const sub = () => instance.shadowRoot.getElementById('home-call-sub').textContent;
+  assert.equal(sub(), 'Chiamata al monitor in corso…');
+  instance._setState('live');
+  assert.equal(sub(), 'In linea · solo audio');
+});
+
 test('hanging up a call to the monitor clears the monitor view', async () => {
   const { instance } = card();
   instance._startCall('home');
@@ -85,4 +95,18 @@ test('hanging up a call to the monitor clears the monitor view', async () => {
   instance._hangUp();
   await flush();
   assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
+});
+
+test('nobody picking up the monitor is said as such, not as a fault', async () => {
+  const { instance } = card();
+  instance._startCall('home');
+  instance._showError('Signaling timeout');
+  assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Il monitor non ha risposto.');
+});
+
+test('the entrance not answering is still a device fault', async () => {
+  const { instance } = card();
+  instance._startCall('external');
+  instance._showError('Signaling timeout');
+  assert.match(instance.shadowRoot.getElementById('error-msg').textContent, /did not respond in time/);
 });
