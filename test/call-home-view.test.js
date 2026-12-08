@@ -104,6 +104,13 @@ test('nobody picking up the monitor is said as such, not as a fault', async () =
   assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Il monitor non ha risposto.');
 });
 
+test('the monitor that stops ringing on its own was not answered either', async () => {
+  const { instance } = card();
+  instance._startCall('home');
+  instance._showError('terminate');
+  assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Il monitor non ha risposto.');
+});
+
 test('the entrance not answering is still a device fault', async () => {
   const { instance } = card();
   instance._startCall('external');

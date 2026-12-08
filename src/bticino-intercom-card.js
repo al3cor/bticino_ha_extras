@@ -1084,7 +1084,7 @@ class BticinoIntercomCard extends HTMLElement {
           <div class="error-overlay" id="error-overlay">
             <svg class="error-icon" viewBox="0 0 24 24"><path d="M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg>
             <div class="error-msg" id="error-msg"></div>
-            <button class="error-dismiss" id="error-dismiss">Dismiss</button>
+            <button class="error-dismiss" id="error-dismiss">${_t('dismiss', this._lang)}</button>
           </div>
           <div class="video-controls" id="video-controls">
             <div class="ctrl-group">
@@ -1770,8 +1770,9 @@ class BticinoIntercomCard extends HTMLElement {
     const friendly = Object.entries(ERROR_MESSAGES).find(([key]) => text.toLowerCase().includes(key.toLowerCase()));
     const overlay = this.shadowRoot?.getElementById('error-overlay');
     const msgEl = this.shadowRoot?.getElementById('error-msg');
-    // nobody picking up the indoor monitor is not a fault of the device
-    const unanswered = !this._callWantsVideo && /signaling timeout/i.test(text);
+    // nobody picking up the indoor monitor is not a fault of the device: it
+    // stops ringing on its own after about 30 s (its terminate), or our wait ends
+    const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
     if (overlay && msgEl) {
       msgEl.textContent = unanswered ? _t('home_call_no_answer', this._lang) : friendly ? friendly[1] : text;
       overlay.classList.add('visible');
