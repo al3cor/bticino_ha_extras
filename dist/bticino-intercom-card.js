@@ -1395,6 +1395,16 @@ var CARD_STYLES = `
     font-size: 1em; font-weight: 500;
   }
   .home-hangup-icon { display: flex; }
+  /* a call to the monitor that nobody answered: one way back, where the actions were */
+  .home-close { display: none; }
+  ha-card.home-ended .action-bar > :not(.home-close) { display: none; }
+  ha-card.home-ended .home-close {
+    display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px; border: none; border-radius: 12px; cursor: pointer;
+    background: var(--secondary-background-color, rgba(127,127,127,0.15));
+    color: var(--primary-text-color); font-size: 1em; font-weight: 500;
+  }
+  ha-card.home-ended .error-overlay.unanswered .error-dismiss { display: none; }
   .home-hangup-icon svg { width: 24px; height: 24px; fill: currentColor; }
   .action-btn {
     flex: 1;
@@ -1853,6 +1863,7 @@ var BticinoIntercomCard = class extends HTMLElement {
         </div>
         <div class="action-bar${this._config.action_layout === "compact" ? " compact" : ""}" id="action-bar">
           <button class="home-hangup" id="home-hangup"><span class="home-hangup-icon">${ICON_HANGUP}</span>${_t("home_call_hang_up", this._lang)}</button>
+          <button class="home-close" id="home-close"><ha-icon icon="mdi:close"></ha-icon>${_t("dismiss", this._lang)}</button>
           ${visibleActions.map((a, i) => this._renderActionBtn(a, i)).join("")}
           ${hasOverflow ? `<button class="action-btn" id="overflow-btn" title="More"><ha-icon icon="mdi:dots-vertical"></ha-icon><span class="action-label">...</span></button>` : ""}
           ${hasOverflow ? `<div class="overflow-popup" id="overflow-popup">${overflowActions.map((a, i) => this._renderOverflowItem(a, maxActions + i)).join("")}</div>` : ""}
@@ -2313,6 +2324,10 @@ var BticinoIntercomCard = class extends HTMLElement {
     videoArea?.addEventListener("mouseleave", () => this._hideControlsDelayed());
     this._bindSwipe(videoArea);
     this._bindSwipe($("content-row"));
+    $("home-close")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._dismissError();
+    });
     $("home-hangup")?.addEventListener("click", (e) => {
       e.stopPropagation();
       this._hangUp();
@@ -2455,11 +2470,13 @@ var BticinoIntercomCard = class extends HTMLElement {
   }
   _showError(message) {
     const text = String(message || "");
+    const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
     const friendly = Object.entries(ERROR_MESSAGES).find(([key]) => text.toLowerCase().includes(key.toLowerCase()));
     const overlay = this.shadowRoot?.getElementById("error-overlay");
     const msgEl = this.shadowRoot?.getElementById("error-msg");
-    const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
-    this.shadowRoot?.querySelector("ha-card")?.classList.remove("home-call");
+    const card = this.shadowRoot?.querySelector("ha-card");
+    card?.classList.remove("home-call");
+    card?.classList.toggle("home-ended", unanswered && !!this.shadowRoot?.getElementById("home-close"));
     this.shadowRoot?.getElementById("connecting-overlay")?.classList.remove("visible");
     overlay?.classList.toggle("unanswered", unanswered);
     const subEl = this.shadowRoot?.getElementById("error-sub");
@@ -2487,7 +2504,7 @@ var BticinoIntercomCard = class extends HTMLElement {
   _loadPosterBackground() {
     const videoArea = this.shadowRoot?.getElementById("video-area");
     if (!videoArea || !this._hass || !this._activeIntercom?.camera) return;
-    if (this._glass && !this._playing) return;
+    if (!this._playing) return;
     if (this._playing && !this._callWantsVideo) {
       videoArea.style.backgroundImage = "";
       return;
@@ -2669,7 +2686,7 @@ var BticinoIntercomCard = class extends HTMLElement {
     const videoArea = this.shadowRoot?.getElementById("video-area");
     if (videoArea) videoArea.style.backgroundImage = "";
     this._updateIdleOverlay();
-    this.shadowRoot?.querySelector("ha-card")?.classList.remove("expanded", "home-call");
+    this.shadowRoot?.querySelector("ha-card")?.classList.remove("expanded", "home-call", "home-ended");
     this._setState(STATE.IDLE);
   }
   // ========== Mute / Mic / Fullscreen ==========

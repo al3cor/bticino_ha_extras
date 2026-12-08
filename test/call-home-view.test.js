@@ -37,7 +37,6 @@ function card() {
   };
   instance._lang = 'it';
   instance._render();
-  signed.length = 0; // the still shown at rest
   instance._connect = () => {
     instance._session = { stop: () => {} };
   };
@@ -67,15 +66,11 @@ test('a call to the entrance keeps its still and no monitor label', async () => 
   assert.deepEqual(signed, ['/api/camera_proxy/camera.front']);
 });
 
-test('a still asked for at rest does not land on a call to the monitor', async () => {
-  const { instance } = card();
-  let resolveStill;
-  instance._hass.callWS = () => new Promise((resolve) => (resolveStill = resolve));
-  instance._loadPosterBackground(); // at rest
-  instance._startCall('home');
-  resolveStill({ path: '/api/camera_proxy/camera.front?signed' });
+test('no entrance still is asked for at rest', async () => {
+  const { instance, signed } = card();
+  instance._loadPosterBackground();
   await flush();
-  assert.equal(instance.shadowRoot.getElementById('video-area').style.backgroundImage, '');
+  assert.deepEqual(signed, []);
 });
 
 test('the monitor panel says when the monitor is on the line', async () => {
@@ -111,11 +106,27 @@ test('the monitor that stops ringing on its own was not answered either', async 
   assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Nessuna risposta dal monitor');
 });
 
-test('once the monitor did not answer, only Dismiss is left, not a hang-up', async () => {
+test('once the monitor did not answer, Dismiss takes the place of the actions', async () => {
   const { instance } = card();
   instance._startCall('home');
   instance._showError('terminate');
-  assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
+  const root = instance.shadowRoot;
+  const haCard = root.querySelector('ha-card');
+  assert.ok(!haCard.classList.contains('home-call'), 'no hang-up left');
+  assert.ok(haCard.classList.contains('home-ended'));
+  root.getElementById('home-close').click();
+  assert.equal(instance._playing, false);
+  assert.ok(!haCard.classList.contains('home-ended'), 'back to the card at rest, with its actions');
+  assert.ok(!haCard.classList.contains('expanded'));
+});
+
+test('a hang-up does not load the entrance still while the panel closes', async () => {
+  const { instance, signed } = card();
+  instance._startCall('home');
+  instance._hangUp();
+  await flush();
+  assert.deepEqual(signed, []);
+  assert.equal(instance.shadowRoot.getElementById('video-area').style.backgroundImage, '');
 });
 
 test('an unanswered monitor shows no fault: neutral icon and an explanation', async () => {
