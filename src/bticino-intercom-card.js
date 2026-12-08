@@ -54,6 +54,7 @@
 
 import { BticinoCallSession, CALL_HOME_SIGNALING_TIMEOUT, CALL_STATE } from './shared/webrtc.js';
 import { VERSION } from './shared/version.js';
+import { translate } from './i18n/index.js';
 import { GLASS_STYLES, OUTCOME_ICON, dayLabel, glassText, parseCallTitle, summarize } from './intercom-glass.js';
 
 const CARD_VERSION = VERSION;
@@ -64,159 +65,11 @@ const DETACH_GRACE_MS = 5000;
 const PANEL_CLOSE_MS = 350;
 
 // ---------------------------------------------------------------------------
-// i18n — covers all BTicino intercom markets
+// i18n: the texts live in src/i18n/<language>.js, section "card"
 // ---------------------------------------------------------------------------
 
-const TRANSLATIONS = {
-  en: {
-    call: 'Call',
-    call_home: 'Home',
-    call_external: 'Entrance',
-    home_call_title: 'Indoor monitor',
-    home_call_ringing: 'Calling the monitor…',
-    home_call_live: 'On the line · audio only',
-    home_call_no_answer: 'No answer from the monitor',
-    home_call_no_answer_sub: 'The indoor monitor rang, but nobody picked up.',
-    home_call_ended: 'The monitor ended the call.',
-    home_call_hang_up: 'Hang up',
-    connecting: 'Connecting...',
-    someone_at_door: 'Someone at the door',
-    answer: 'Answer',
-    open: 'Open',
-    reject: 'Reject',
-    missed_call: '\u{1F4DE} Missed call',
-    call_history: 'Call History',
-    dismiss: 'Dismiss',
-  },
-  it: {
-    call: 'Chiama',
-    call_home: 'Casa',
-    home_call_title: 'Monitor di casa',
-    home_call_ringing: 'Chiamata al monitor in corso…',
-    home_call_live: 'In linea · solo audio',
-    home_call_no_answer: 'Nessuna risposta dal monitor',
-    home_call_no_answer_sub: 'Il monitor di casa ha squillato, ma nessuno ha risposto.',
-    home_call_ended: 'Il monitor ha chiuso la chiamata.',
-    home_call_hang_up: 'Riaggancia',
-    call_external: 'Esterno',
-    connecting: 'Connessione in corso...',
-    someone_at_door: 'Qualcuno alla porta',
-    answer: 'Rispondi',
-    open: 'Apri',
-    reject: 'Rifiuta',
-    missed_call: '\u{1F4DE} Chiamata persa',
-    call_history: 'Cronologia Chiamate',
-    dismiss: 'Chiudi',
-  },
-  fr: {
-    call: 'Appeler',
-    call_home: 'Maison',
-    call_external: 'Platine',
-    connecting: 'Connexion en cours...',
-    someone_at_door: 'Quelqu’un à la porte',
-    answer: 'Répondre',
-    open: 'Ouvrir',
-    reject: 'Refuser',
-    missed_call: '\u{1F4DE} Appel manqué',
-    call_history: 'Historique des appels',
-    dismiss: 'Fermer',
-  },
-  es: {
-    call: 'Llamar',
-    call_home: 'Casa',
-    call_external: 'Placa',
-    connecting: 'Conectando...',
-    someone_at_door: 'Alguien en la puerta',
-    answer: 'Responder',
-    open: 'Abrir',
-    reject: 'Rechazar',
-    missed_call: '\u{1F4DE} Llamada perdida',
-    call_history: 'Historial de llamadas',
-    dismiss: 'Cerrar',
-  },
-  de: {
-    call: 'Anrufen',
-    call_home: 'Zuhause',
-    call_external: 'Türstation',
-    connecting: 'Verbindung wird hergestellt...',
-    someone_at_door: 'Jemand an der Tür',
-    answer: 'Annehmen',
-    open: 'Öffnen',
-    reject: 'Ablehnen',
-    missed_call: '\u{1F4DE} Verpasster Anruf',
-    call_history: 'Anrufverlauf',
-    dismiss: 'Schließen',
-  },
-  pt: {
-    call: 'Ligar',
-    call_home: 'Casa',
-    call_external: 'Botoneira',
-    connecting: 'Conectando...',
-    someone_at_door: 'Alguém na porta',
-    answer: 'Atender',
-    open: 'Abrir',
-    reject: 'Rejeitar',
-    missed_call: '\u{1F4DE} Chamada perdida',
-    call_history: 'Histórico de chamadas',
-    dismiss: 'Fechar',
-  },
-  nl: {
-    call: 'Bellen',
-    call_home: 'Thuis',
-    call_external: 'Buitenpost',
-    connecting: 'Verbinden...',
-    someone_at_door: 'Iemand aan de deur',
-    answer: 'Beantwoorden',
-    open: 'Openen',
-    reject: 'Weigeren',
-    missed_call: '\u{1F4DE} Gemiste oproep',
-    call_history: 'Oproepgeschiedenis',
-    dismiss: 'Sluiten',
-  },
-  tr: {
-    call: 'Ara',
-    call_home: 'Ev',
-    call_external: 'Kapı paneli',
-    connecting: 'Bağlanıyor...',
-    someone_at_door: 'Kapıda biri var',
-    answer: 'Yanıtla',
-    open: 'Aç',
-    reject: 'Reddet',
-    missed_call: '\u{1F4DE} Cevapsız arama',
-    call_history: 'Arama geçmişi',
-    dismiss: 'Kapat',
-  },
-  el: {
-    call: 'Κλήση',
-    call_home: 'Σπίτι',
-    call_external: 'Εξωτερική',
-    connecting: 'Σύνδεση...',
-    someone_at_door: 'Κάποιος στην πόρτα',
-    answer: 'Απάντηση',
-    open: 'Άνοιγμα',
-    reject: 'Απόρριψη',
-    missed_call: '\u{1F4DE} Αναπάντητη',
-    call_history: 'Ιστορικό κλήσεων',
-    dismiss: 'Κλείσιμο',
-  },
-  ar: {
-    call: 'اتصال',
-    call_home: 'المنزل',
-    call_external: 'البوابة',
-    connecting: 'جاري الاتصال...',
-    someone_at_door: 'شخص عند الباب',
-    answer: 'رد',
-    open: 'افتح',
-    reject: 'رفض',
-    missed_call: '\u{1F4DE} مكالمة فائتة',
-    call_history: 'سجل المكالمات',
-    dismiss: 'إغلاق',
-  },
-};
-
-function _t(key, lang) {
-  const l = (lang || 'en').split('-')[0];
-  return TRANSLATIONS[l]?.[key] || TRANSLATIONS.en[key] || key;
+function _t(key, lang, vars) {
+  return translate('card', key, lang, vars);
 }
 
 const DOMAIN_ICONS = {
@@ -242,21 +95,20 @@ const STATE = {
 // Matched case-insensitively against what the call reports, so the wording of
 // a message is free to change without the friendly text falling back to it.
 const ERROR_MESSAGES = {
-  'Max number of peers reached': 'Device busy — too many active connections. Close other sessions and try again.',
-  'Offer rejected': 'Device rejected the connection request.',
-  'Signaling timeout': 'Device did not respond in time. Check if it is online.',
-  'Authentication failed': 'Home Assistant authentication failed. Try reloading the page.',
-  'Signaling socket': 'Lost connection to Home Assistant.',
-  'No access token': 'Authentication token not available. Try reloading the page.',
-  'Connection lost': 'Connection lost after multiple retries.',
-  'Ring connection failed':
-    'Could not reach the intercom to answer the ring. On mobile data this needs the relay server; try again or answer from the official app.',
+  'Max number of peers reached': 'error_busy',
+  'Offer rejected': 'error_rejected',
+  'Signaling timeout': 'error_timeout',
+  'Authentication failed': 'error_auth',
+  'Signaling socket': 'error_socket',
+  'No access token': 'error_token',
+  'Connection lost': 'error_connection_lost',
+  'Ring connection failed': 'error_ring_failed',
 };
 
 // What the call asks the card to tell the user, which is not an error state.
 const CALL_NOTICES = {
-  mic_insecure: 'Microphone requires HTTPS. Access HA via https:// to use two-way audio.',
-  mic_denied: 'Microphone access was denied.',
+  mic_insecure: 'notice_mic_insecure',
+  mic_denied: 'notice_mic_denied',
 };
 
 const ICON_PHONE =
@@ -923,10 +775,10 @@ class BticinoIntercomCard extends HTMLElement {
 
   setConfig(config) {
     if (!config.intercoms || !Array.isArray(config.intercoms) || config.intercoms.length === 0) {
-      throw new Error('Required: intercoms array with at least one entry');
+      throw new Error(_t('config_intercoms_required', document.documentElement.lang));
     }
     for (const ic of config.intercoms) {
-      if (!ic.name || !ic.camera) throw new Error('Each intercom requires name and camera');
+      if (!ic.name || !ic.camera) throw new Error(_t('config_intercom_fields', document.documentElement.lang));
     }
     this._clearRingState();
     this._ignoredRings.clear();
@@ -1078,8 +930,8 @@ class BticinoIntercomCard extends HTMLElement {
             ? `
         <div class="warning-banner firefox">
           <ha-icon icon="mdi:firefox"></ha-icon>
-          <div>Firefox is not supported — this card requires <b>Chrome</b> or a Chromium-based browser.
-          <a href="https://github.com/k-the-hidden-hero/bticino_intercom/blob/main/docs/firefox-webrtc-investigation.md" target="_blank" rel="noopener">Learn why</a></div>
+          <div>${_t('firefox_unsupported', this._lang)}
+          <a href="https://github.com/k-the-hidden-hero/bticino_intercom/blob/main/docs/firefox-webrtc-investigation.md" target="_blank" rel="noopener">${_t('learn_why', this._lang)}</a></div>
         </div>
         `
             : ''
@@ -1089,8 +941,8 @@ class BticinoIntercomCard extends HTMLElement {
             ? `
         <div class="warning-banner ssl" id="ssl-warning">
           <ha-icon icon="mdi:shield-alert-outline"></ha-icon>
-          <div>Non-secure connection (HTTP) — the microphone requires HTTPS. Video and incoming audio work normally.</div>
-          <button class="dismiss-btn" id="dismiss-ssl">Ignore</button>
+          <div>${_t('insecure_connection', this._lang)}</div>
+          <button class="dismiss-btn" id="dismiss-ssl">${_t('ignore', this._lang)}</button>
         </div>
         `
             : ''
@@ -1100,7 +952,7 @@ class BticinoIntercomCard extends HTMLElement {
           <div class="content-info">
             <div class="content-name">${this._esc(this._activeIntercom.name)}</div>
           </div>
-          <button class="history-btn" id="history-btn" title="Call history"><ha-icon icon="mdi:history"></ha-icon></button>
+          <button class="history-btn" id="history-btn" title="${_t('call_history', this._lang)}"><ha-icon icon="mdi:history"></ha-icon></button>
           ${
             this._activeIntercom.call_home
               ? `<button class="call-pill" id="call-pill"><ha-icon icon="mdi:doorbell-video"></ha-icon> ${_t('call_external', this._lang)}</button>
@@ -1131,12 +983,12 @@ class BticinoIntercomCard extends HTMLElement {
           </div>
           <div class="video-controls" id="video-controls">
             <div class="ctrl-group">
-              <button class="vc-btn hangup" id="vc-hangup" title="Hang up">${ICON_HANGUP}</button>
-              <button class="vc-btn" id="vc-volume" title="Mute"><ha-icon icon="mdi:volume-high"></ha-icon></button>
-              <button class="vc-btn" id="vc-mic" title="Microphone"><ha-icon icon="mdi:microphone-off"></ha-icon></button>
+              <button class="vc-btn hangup" id="vc-hangup" title="${_t('hang_up', this._lang)}">${ICON_HANGUP}</button>
+              <button class="vc-btn" id="vc-volume" title="${_t('mute', this._lang)}"><ha-icon icon="mdi:volume-high"></ha-icon></button>
+              <button class="vc-btn" id="vc-mic" title="${_t('microphone', this._lang)}"><ha-icon icon="mdi:microphone-off"></ha-icon></button>
             </div>
             <div class="ctrl-group">
-              <button class="vc-btn" id="vc-fullscreen" title="Fullscreen"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
+              <button class="vc-btn" id="vc-fullscreen" title="${_t('fullscreen', this._lang)}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
             </div>
           </div>
         </div>
@@ -1145,7 +997,7 @@ class BticinoIntercomCard extends HTMLElement {
           <button class="home-hangup" id="home-hangup"><span class="home-hangup-icon">${ICON_HANGUP}</span>${_t('home_call_hang_up', this._lang)}</button>
           <button class="home-close" id="home-close"><ha-icon icon="mdi:close"></ha-icon>${_t('dismiss', this._lang)}</button>
           ${visibleActions.map((a, i) => this._renderActionBtn(a, i)).join('')}
-          ${hasOverflow ? `<button class="action-btn" id="overflow-btn" title="More"><ha-icon icon="mdi:dots-vertical"></ha-icon><span class="action-label">...</span></button>` : ''}
+          ${hasOverflow ? `<button class="action-btn" id="overflow-btn" title="${_t('more', this._lang)}"><ha-icon icon="mdi:dots-vertical"></ha-icon><span class="action-label">...</span></button>` : ''}
           ${hasOverflow ? `<div class="overflow-popup" id="overflow-popup">${overflowActions.map((a, i) => this._renderOverflowItem(a, maxActions + i)).join('')}</div>` : ''}
         </div>
         <div class="swipe-dots${showTabs ? '' : ' hidden'}" id="swipe-dots">
@@ -1157,7 +1009,7 @@ class BticinoIntercomCard extends HTMLElement {
             <button class="history-close" id="history-close"><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="history-list" id="history-list">
-            <div class="history-empty">No call history available</div>
+            <div class="history-empty">${_t('no_history_available', this._lang)}</div>
           </div>
         </div>
         <div class="history-detail" id="history-detail">
@@ -1166,9 +1018,9 @@ class BticinoIntercomCard extends HTMLElement {
             <button class="history-close" id="history-detail-close"><ha-icon icon="mdi:close"></ha-icon></button>
           </div>
           <div class="history-detail-body">
-            <button class="detail-nav prev" id="detail-prev" title="Previous"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
+            <button class="detail-nav prev" id="detail-prev" title="${_t('previous', this._lang)}"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
             <div class="history-detail-img"><img id="history-detail-img" alt="" /></div>
-            <button class="detail-nav next" id="detail-next" title="Next"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
+            <button class="detail-nav next" id="detail-next" title="${_t('next', this._lang)}"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
           </div>
           <div class="history-detail-bar" id="history-detail-bar"></div>
         </div>
@@ -1227,12 +1079,12 @@ class BticinoIntercomCard extends HTMLElement {
       <ha-card class="glass${tab === 'calls' ? ' g-on-calls' : ''}">
         ${
           isFirefox
-            ? `<div class="warning-banner firefox"><ha-icon icon="mdi:firefox"></ha-icon><div>Firefox is not supported — this card requires <b>Chrome</b> or a Chromium-based browser.</div></div>`
+            ? `<div class="warning-banner firefox"><ha-icon icon="mdi:firefox"></ha-icon><div>${_t('firefox_unsupported', this._lang)}</div></div>`
             : ''
         }
         ${
           showSslWarning
-            ? `<div class="warning-banner ssl" id="ssl-warning"><ha-icon icon="mdi:shield-alert-outline"></ha-icon><div>Non-secure connection (HTTP) — the microphone requires HTTPS.</div><button class="dismiss-btn" id="dismiss-ssl">${_t('dismiss', this._lang)}</button></div>`
+            ? `<div class="warning-banner ssl" id="ssl-warning"><ha-icon icon="mdi:shield-alert-outline"></ha-icon><div>${_t('insecure_connection_short', this._lang)}</div><button class="dismiss-btn" id="dismiss-ssl">${_t('dismiss', this._lang)}</button></div>`
             : ''
         }
         ${
@@ -1275,7 +1127,7 @@ class BticinoIntercomCard extends HTMLElement {
               </div>
               <div class="g-vtag" id="g-vtag"><i></i><span></span></div>
               <div class="g-vtime" id="g-vtime"></div>
-              <button class="g-fs" id="vc-fullscreen" title="Fullscreen"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
+              <button class="g-fs" id="vc-fullscreen" title="${_t('fullscreen', this._lang)}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
             </div>
           </div>
           <div class="g-ctrls" id="g-ctrls"></div>
@@ -1567,7 +1419,7 @@ class BticinoIntercomCard extends HTMLElement {
         ? [
             `<span><ha-icon icon="mdi:phone"></ha-icon>${L('today')} ${today.today}</span>`,
             today.missedToday
-              ? `<span class="miss"><ha-icon icon="mdi:phone-missed"></ha-icon>${L('missed_n')(today.missedToday)}</span>`
+              ? `<span class="miss"><ha-icon icon="mdi:phone-missed"></ha-icon>${today.missedToday === 1 ? L('missed_one') : glassText('missed_n', this._lang, { n: today.missedToday })}</span>`
               : '',
             today.last
               ? `<span><ha-icon icon="mdi:clock-outline"></ha-icon>${L('last')} ${today.last.time}</span>`
@@ -1843,7 +1695,11 @@ class BticinoIntercomCard extends HTMLElement {
     const subEl = this.shadowRoot?.getElementById('error-sub');
     if (subEl) subEl.textContent = unanswered ? _t('home_call_no_answer_sub', this._lang) : '';
     if (overlay && msgEl) {
-      msgEl.textContent = unanswered ? _t('home_call_no_answer', this._lang) : friendly ? friendly[1] : text;
+      msgEl.textContent = unanswered
+        ? _t('home_call_no_answer', this._lang)
+        : friendly
+          ? _t(friendly[1], this._lang)
+          : text;
       overlay.classList.add('visible');
     }
     this._setState(STATE.ERROR);
@@ -2157,7 +2013,7 @@ class BticinoIntercomCard extends HTMLElement {
       // a notice is something to read, not a failure: the call stays live,
       // and one that lands after the hang-up belongs to a call that is over
       onNotice: (key) => {
-        if (this._session === call) this._notify(CALL_NOTICES[key] || key);
+        if (this._session === call) this._notify(CALL_NOTICES[key] ? _t(CALL_NOTICES[key], this._lang) : key);
       },
     });
     this._session = call;
@@ -2189,7 +2045,7 @@ class BticinoIntercomCard extends HTMLElement {
     } else if (call.state === CALL_STATE.RECONNECTING) {
       this._setState(STATE.RECONNECTING);
     } else if (call.state === CALL_STATE.ERROR) {
-      this._showError(call.error || 'Connection failed');
+      this._showError(call.error || _t('connection_failed', this._lang));
     } else if (call.state === CALL_STATE.CLOSED && call.endedRemotely) {
       // hung up on the indoor monitor: the call is over here too
       this._hangUp();
@@ -2240,7 +2096,7 @@ class BticinoIntercomCard extends HTMLElement {
 
     const entryId = this._getConfigEntryId();
     if (!entryId) {
-      list.innerHTML = '<div class="history-empty">No config entry found</div>';
+      list.innerHTML = `<div class="history-empty">${_t('no_config_entry', this._lang)}</div>`;
       return;
     }
 
@@ -2274,14 +2130,14 @@ class BticinoIntercomCard extends HTMLElement {
       this._historyEvents = allEvents;
       this._renderHistoryList(allEvents, entryId);
     } catch (e) {
-      list.innerHTML = `<div class="history-empty">Error: ${e.message}</div>`;
+      list.innerHTML = `<div class="history-empty">${this._esc(_t('history_error', this._lang, { message: e.message }))}</div>`;
     }
   }
 
   _renderHistoryList(events, entryId) {
     const list = this.shadowRoot.getElementById('history-list');
     if (!events.length) {
-      list.innerHTML = '<div class="history-empty">No call history</div>';
+      list.innerHTML = `<div class="history-empty">${_t('no_history', this._lang)}</div>`;
       return;
     }
 
@@ -2828,13 +2684,14 @@ class BticinoIntercomCard extends HTMLElement {
 // ---------------------------------------------------------------------------
 
 // The glass look's buttons the editor can switch off, with what it says.
+// the switches of the glass look; their labels are the editor texts of the same name
 const GLASS_SWITCHES = [
-  ['show_open', 'Open button (the first lock action)'],
-  ['show_talk', 'Talk button while watching'],
-  ['show_mic', 'Microphone button in a call'],
-  ['show_reject', 'Reject button while it rings'],
-  ['show_call_home', 'Call the house button'],
-  ['show_history', 'Calls tab'],
+  ['show_open'],
+  ['show_talk'],
+  ['show_mic'],
+  ['show_reject'],
+  ['show_call_home'],
+  ['show_history'],
 ];
 
 const EDITOR_STYLES = `
@@ -2920,8 +2777,16 @@ class BticinoIntercomCardEditor extends HTMLElement {
   }
 
   set hass(hass) {
+    const lang = this._hass?.language;
     this._hass = hass;
-    if (this.shadowRoot?.getElementById('ed-intercoms')) this._setIntercomProperties();
+    // the texts follow Home Assistant's language
+    if (this.shadowRoot?.getElementById('ed-intercoms') && lang !== hass?.language) this._render();
+    else if (this.shadowRoot?.getElementById('ed-intercoms')) this._setIntercomProperties();
+  }
+
+  /** An editor text in Home Assistant's language. */
+  _e(key, vars) {
+    return translate('editor', key, this._hass?.language || document.documentElement.lang, vars);
   }
 
   setConfig(config) {
@@ -2996,41 +2861,41 @@ class BticinoIntercomCardEditor extends HTMLElement {
       <div class="editor">
         <div class="section">
           <div class="row">
-            <ha-textfield label="Title (optional)" id="ed-title"></ha-textfield>
+            <ha-textfield label="${this._e('title_optional')}" id="ed-title"></ha-textfield>
           </div>
           <div class="field-group">
-            <label class="field-label" for="ed-layout">Action layout</label>
+            <label class="field-label" for="ed-layout">${this._e('action_layout')}</label>
             <select id="ed-layout" class="native-select">
-              <option value="fill">Fill (stretch)</option>
-              <option value="compact">Compact (fixed width)</option>
+              <option value="fill">${this._e('layout_fill')}</option>
+              <option value="compact">${this._e('layout_compact')}</option>
             </select>
           </div>
           <div class="row">
-            <ha-textfield label="Max visible actions" type="number" id="ed-max-actions"></ha-textfield>
+            <ha-textfield label="${this._e('max_actions')}" type="number" id="ed-max-actions"></ha-textfield>
           </div>
           <div class="toggle-row">
-            <span class="toggle-label">Auto-activate microphone</span>
+            <span class="toggle-label">${this._e('auto_mic')}</span>
             <ha-switch id="ed-auto-mic"></ha-switch>
           </div>
           <div class="toggle-row">
-            <span class="toggle-label">Ignore SSL warning</span>
+            <span class="toggle-label">${this._e('ignore_ssl')}</span>
             <ha-switch id="ed-ignore-ssl"></ha-switch>
           </div>
         </div>
 
         <div class="section">
-          <div class="section-title">Look</div>
+          <div class="section-title">${this._e('look')}</div>
           <div class="field-group">
-            <label class="field-label" for="ed-style">Style</label>
+            <label class="field-label" for="ed-style">${this._e('style')}</label>
             <select id="ed-style" class="native-select">
-              <option value="default">Default</option>
-              <option value="glass">Glass (Live and Calls tabs, round buttons)</option>
+              <option value="default">${this._e('style_default')}</option>
+              <option value="glass">${this._e('style_glass')}</option>
             </select>
           </div>
           <div id="ed-glass"${c.style === 'glass' ? '' : ' hidden'}>
             ${GLASS_SWITCHES.map(
-              ([key, label]) => `<div class="toggle-row">
-              <span class="toggle-label">${label}</span>
+              ([key]) => `<div class="toggle-row">
+              <span class="toggle-label">${this._e(key)}</span>
               <ha-switch data-glass-switch="${key}"></ha-switch>
             </div>`,
             ).join('')}
@@ -3038,9 +2903,9 @@ class BticinoIntercomCardEditor extends HTMLElement {
         </div>
 
         <div class="section">
-          <div class="section-title">Intercoms</div>
+          <div class="section-title">${this._e('intercoms')}</div>
           <div id="ed-intercoms"></div>
-          <button class="add-btn" id="ed-add-intercom">+ Add intercom</button>
+          <button class="add-btn" id="ed-add-intercom">${this._e('add_intercom')}</button>
         </div>
       </div>
     `;
@@ -3067,27 +2932,27 @@ class BticinoIntercomCardEditor extends HTMLElement {
         (ic, i) => `
       <div class="intercom-card" data-ic-idx="${i}">
         <div class="intercom-header">
-          <span>Intercom ${i + 1}</span>
+          <span>${this._e('intercom_n', { n: i + 1 })}</span>
           <div class="action-controls">
-            <button class="move-btn" data-move-ic="${i}-up" ${i === 0 ? 'disabled' : ''} title="Move up">&#9650;</button>
-            <button class="move-btn" data-move-ic="${i}-down" ${i === this._config.intercoms.length - 1 ? 'disabled' : ''} title="Move down">&#9660;</button>
-            <button class="remove-btn" data-remove-ic="${i}">Remove</button>
+            <button class="move-btn" data-move-ic="${i}-up" ${i === 0 ? 'disabled' : ''} title="${this._e('move_up')}">&#9650;</button>
+            <button class="move-btn" data-move-ic="${i}-down" ${i === this._config.intercoms.length - 1 ? 'disabled' : ''} title="${this._e('move_down')}">&#9660;</button>
+            <button class="remove-btn" data-remove-ic="${i}">${this._e('remove')}</button>
           </div>
         </div>
         <div class="row">
-          <ha-textfield label="Name" data-ic-field="name" data-ic-idx="${i}"></ha-textfield>
-          <ha-icon-picker label="Icon (optional)" data-ic-field="icon" data-ic-idx="${i}"></ha-icon-picker>
+          <ha-textfield label="${this._e('name')}" data-ic-field="name" data-ic-idx="${i}"></ha-textfield>
+          <ha-icon-picker label="${this._e('icon_optional')}" data-ic-field="icon" data-ic-idx="${i}"></ha-icon-picker>
         </div>
         <div class="row" id="ed-camera-row-${i}"></div>
         <div class="row" id="ed-callhome-row-${i}"></div>
         <button class="actions-toggle" data-toggle-actions="${i}">
-          <span class="arrow">&#9660;</span> Actions (${ic.actions.length})
+          <span class="arrow">&#9660;</span> ${this._e('actions_n', { n: ic.actions.length })}
         </button>
         <div class="actions-body" id="ed-actions-body-${i}">
           <div id="ed-actions-${i}">
             ${ic.actions.map((a, j) => this._renderActionEditor(i, j, a)).join('')}
           </div>
-          <button class="add-btn" data-add-action="${i}">+ Add action</button>
+          <button class="add-btn" data-add-action="${i}">${this._e('add_action')}</button>
         </div>
       </div>
     `,
@@ -3103,20 +2968,20 @@ class BticinoIntercomCardEditor extends HTMLElement {
     return `
       <div class="action-card" data-ic-idx="${icIdx}" data-act-idx="${actIdx}">
         <div class="action-header">
-          <span>Action ${actIdx + 1}</span>
+          <span>${this._e('action_n', { n: actIdx + 1 })}</span>
           <div class="action-controls">
-            <button class="move-btn" data-move-action="${icIdx}-${actIdx}-up" ${actIdx === 0 ? 'disabled' : ''} title="Move up">&#9650;</button>
-            <button class="move-btn" data-move-action="${icIdx}-${actIdx}-down" ${actIdx === total - 1 ? 'disabled' : ''} title="Move down">&#9660;</button>
-            <button class="remove-btn" data-remove-action="${icIdx}-${actIdx}">Remove</button>
+            <button class="move-btn" data-move-action="${icIdx}-${actIdx}-up" ${actIdx === 0 ? 'disabled' : ''} title="${this._e('move_up')}">&#9650;</button>
+            <button class="move-btn" data-move-action="${icIdx}-${actIdx}-down" ${actIdx === total - 1 ? 'disabled' : ''} title="${this._e('move_down')}">&#9660;</button>
+            <button class="remove-btn" data-remove-action="${icIdx}-${actIdx}">${this._e('remove')}</button>
           </div>
         </div>
         <div class="row" id="ed-action-entity-row-${icIdx}-${actIdx}"></div>
         <div class="row">
-          <ha-textfield label="Service (e.g. lock.unlock)" data-act-field="service" data-ic-idx="${icIdx}" data-act-idx="${actIdx}"></ha-textfield>
+          <ha-textfield label="${this._e('service')}" data-act-field="service" data-ic-idx="${icIdx}" data-act-idx="${actIdx}"></ha-textfield>
         </div>
         <div class="row">
-          <ha-icon-picker label="Icon (auto from entity)" data-act-field="icon" data-ic-idx="${icIdx}" data-act-idx="${actIdx}"></ha-icon-picker>
-          <ha-textfield label="Label (auto from entity)" data-act-field="label" data-ic-idx="${icIdx}" data-act-idx="${actIdx}"></ha-textfield>
+          <ha-icon-picker label="${this._e('icon_auto')}" data-act-field="icon" data-ic-idx="${icIdx}" data-act-idx="${actIdx}"></ha-icon-picker>
+          <ha-textfield label="${this._e('label_auto')}" data-act-field="label" data-ic-idx="${icIdx}" data-act-idx="${actIdx}"></ha-textfield>
         </div>
       </div>
     `;
@@ -3127,7 +2992,7 @@ class BticinoIntercomCardEditor extends HTMLElement {
       const cameraRow = this.shadowRoot.getElementById(`ed-camera-row-${i}`);
       if (cameraRow) {
         const picker = document.createElement('ha-entity-picker');
-        picker.label = 'Camera entity';
+        picker.label = this._e('camera_entity');
         picker.hass = this._hass;
         picker.value = ic.camera || '';
         picker.includeDomains = ['camera'];
@@ -3146,7 +3011,7 @@ class BticinoIntercomCardEditor extends HTMLElement {
       const callHomeRow = this.shadowRoot.getElementById(`ed-callhome-row-${i}`);
       if (callHomeRow) {
         const picker = document.createElement('ha-entity-picker');
-        picker.label = 'Call Home camera (optional)';
+        picker.label = this._e('call_home_camera');
         picker.hass = this._hass;
         picker.value = ic.call_home || '';
         picker.includeDomains = ['camera'];
@@ -3164,7 +3029,7 @@ class BticinoIntercomCardEditor extends HTMLElement {
         const actionRow = this.shadowRoot.getElementById(`ed-action-entity-row-${i}-${j}`);
         if (actionRow) {
           const picker = document.createElement('ha-entity-picker');
-          picker.label = 'Entity';
+          picker.label = this._e('entity');
           picker.hass = this._hass;
           picker.value = a.entity || '';
           picker.allowCustomEntity = true;
@@ -3372,7 +3237,7 @@ if (!window.customCards.some((card) => card.type === 'bticino-intercom-card')) {
   window.customCards.push({
     type: 'bticino-intercom-card',
     name: 'BTicino Intercom',
-    description: 'Multi-intercom card with live video and two-way audio for BTicino intercoms (Chrome/Chromium only)',
+    description: _t('card_description', document.documentElement.lang),
     preview: true,
   });
 }

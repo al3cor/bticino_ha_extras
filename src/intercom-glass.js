@@ -11,74 +11,9 @@
  * of the entrance would keep the panel busy. A round button opens the view.
  */
 
-const TEXT = {
-  en: {
-    live: 'Live',
-    calls: 'Calls',
-    watch: 'Watch the entrance',
-    nobody: 'Nobody at the door · tap to watch',
-    on_air: 'Live',
-    in_call: 'In call',
-    calling_home: 'Calling the house',
-    connecting: 'Connecting…',
-    talk: 'Talk',
-    mic: 'Microphone',
-    open: 'Open',
-    close: 'Close',
-    answer: 'Answer',
-    reject: 'Reject',
-    hang_up: 'Hang up',
-    missed: 'Missed',
-    answered: 'Answered',
-    rejected: 'Rejected',
-    today: 'Today',
-    yesterday: 'Yesterday',
-    missed_n: (n) => (n === 1 ? '1 missed' : `${n} missed`),
-    last: 'Last',
-    no_calls: 'No calls yet',
-    ringing: 'Ringing',
-    more: 'More calls',
-    loading: 'Loading…',
-    no_entry: 'History not available for this intercom',
-    previous: 'Previous',
-    next: 'Next',
-  },
-  it: {
-    live: 'Diretta',
-    calls: 'Chiamate',
-    watch: "Guarda l'esterno",
-    nobody: 'Nessuno alla porta · tocca per guardare',
-    on_air: 'In diretta',
-    in_call: 'In chiamata',
-    calling_home: 'Chiamata a casa',
-    connecting: 'Connessione…',
-    talk: 'Parla',
-    mic: 'Microfono',
-    open: 'Apri',
-    close: 'Chiudi',
-    answer: 'Rispondi',
-    reject: 'Rifiuta',
-    hang_up: 'Chiudi',
-    missed: 'Persa',
-    answered: 'Risposta',
-    rejected: 'Rifiutata',
-    today: 'Oggi',
-    yesterday: 'Ieri',
-    missed_n: (n) => (n === 1 ? '1 persa' : `${n} perse`),
-    last: 'Ultima',
-    no_calls: 'Nessuna chiamata',
-    ringing: 'Suona',
-    more: 'Altre chiamate',
-    loading: 'Carico…',
-    no_entry: 'Cronologia non disponibile per questo citofono',
-    previous: 'Precedente',
-    next: 'Successiva',
-  },
-};
-
-export function glassText(key, lang) {
-  const l = (lang || 'en').split('-')[0];
-  return TEXT[l]?.[key] ?? TEXT.en[key] ?? key;
+import { translate } from './i18n/index.js';
+export function glassText(key, lang, vars) {
+  return translate('glass', key, lang, vars);
 }
 
 /** What a call record ended as, in the three words the list shows. */

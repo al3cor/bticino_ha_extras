@@ -154,7 +154,7 @@ test('the entrance not answering is still a device fault', async () => {
   const { instance } = card();
   instance._startCall('external');
   instance._showError('Signaling timeout');
-  assert.match(instance.shadowRoot.getElementById('error-msg').textContent, /did not respond in time/);
+  assert.match(instance.shadowRoot.getElementById('error-msg').textContent, /non ha risposto in tempo/);
   assert.ok(!instance.shadowRoot.getElementById('error-overlay').classList.contains('unanswered'));
 });
 
