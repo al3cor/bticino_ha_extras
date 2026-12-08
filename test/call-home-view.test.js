@@ -111,6 +111,13 @@ test('the monitor that stops ringing on its own was not answered either', async 
   assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Il monitor non ha risposto.');
 });
 
+test('once the monitor did not answer, only Dismiss is left, not a hang-up', async () => {
+  const { instance } = card();
+  instance._startCall('home');
+  instance._showError('terminate');
+  assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
+});
+
 test('the entrance not answering is still a device fault', async () => {
   const { instance } = card();
   instance._startCall('external');

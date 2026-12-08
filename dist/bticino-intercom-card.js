@@ -2441,6 +2441,7 @@ var BticinoIntercomCard = class extends HTMLElement {
     const overlay = this.shadowRoot?.getElementById("error-overlay");
     const msgEl = this.shadowRoot?.getElementById("error-msg");
     const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
+    this.shadowRoot?.querySelector("ha-card")?.classList.remove("home-call");
     if (overlay && msgEl) {
       msgEl.textContent = unanswered ? _t("home_call_no_answer", this._lang) : friendly ? friendly[1] : text;
       overlay.classList.add("visible");

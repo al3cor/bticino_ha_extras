@@ -1791,6 +1791,8 @@ class BticinoIntercomCard extends HTMLElement {
     // nobody picking up the indoor monitor is not a fault of the device: it
     // stops ringing on its own after about 30 s (its terminate), or our wait ends
     const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
+    // the call is over: no hang-up left to offer, the bar gets its actions back
+    this.shadowRoot?.querySelector('ha-card')?.classList.remove('home-call');
     if (overlay && msgEl) {
       msgEl.textContent = unanswered ? _t('home_call_no_answer', this._lang) : friendly ? friendly[1] : text;
       overlay.classList.add('visible');
