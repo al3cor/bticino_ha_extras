@@ -74,6 +74,7 @@ const TRANSLATIONS = {
     home_call_ringing: 'Calling the monitor…',
     home_call_live: 'On the line · audio only',
     home_call_no_answer: 'The monitor did not answer.',
+    home_call_ended: 'The monitor ended the call.',
     connecting: 'Connecting...',
     someone_at_door: 'Someone at the door',
     answer: 'Answer',
@@ -90,6 +91,7 @@ const TRANSLATIONS = {
     home_call_ringing: 'Chiamata al monitor in corso…',
     home_call_live: 'In linea · solo audio',
     home_call_no_answer: 'Il monitor non ha risposto.',
+    home_call_ended: 'Il monitor ha chiuso la chiamata.',
     call_external: 'Esterno',
     connecting: 'Connessione in corso...',
     someone_at_door: 'Qualcuno alla porta',
@@ -2094,6 +2096,10 @@ class BticinoIntercomCard extends HTMLElement {
       this._setState(STATE.RECONNECTING);
     } else if (call.state === CALL_STATE.ERROR) {
       this._showError(call.error || 'Connection failed');
+    } else if (call.state === CALL_STATE.CLOSED && call.endedRemotely) {
+      // hung up on the indoor monitor: the call is over here too
+      this._hangUp();
+      this._notify(_t('home_call_ended', this._lang));
     }
   }
 

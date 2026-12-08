@@ -600,3 +600,50 @@ test('a call to the indoor monitor waits for a person, as long as the integratio
   assert.match(call.error, /signaling timeout/i);
   call.stop();
 });
+
+test('the indoor monitor hanging up ends the call, without ringing it again', async () => {
+  const hass = fakeHass({ connected: () => Promise.resolve(null) });
+  const call = newCall(hass, { wantsVideo: false, autoMic: false });
+  call.start();
+  const subscription = await answer(hass, 'session-1');
+  peers.at(-1).becomes('connected');
+  assert.equal(call.state, CALL_STATE.LIVE);
+
+  // the device's terminate, as the integration forwards it
+  subscription.callback({ type: 'error', code: 'terminate', message: 'terminate' });
+  await settle();
+  peers.at(-1).becomes('disconnected');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  assert.equal(call.state, CALL_STATE.CLOSED);
+  assert.equal(call.endedRemotely, true);
+  assert.equal(hass.subscriptions.length, 1, 'no second offer to the monitor');
+  assert.equal(subscription.unsubscribed, true, 'the session is closed on our side too');
+});
+
+test('a live view of the entrance still reconnects after the device ends its session', async () => {
+  const hass = fakeHass({ connected: () => Promise.resolve(null) });
+  const call = newCall(hass, { autoMic: false });
+  call.start();
+  const subscription = await answer(hass, 'session-1');
+  peers.at(-1).becomes('connected');
+
+  subscription.callback({ type: 'error', code: 'terminate', message: 'terminate' });
+  await settle();
+  peers.at(-1).becomes('disconnected');
+
+  assert.equal(call.state, CALL_STATE.RECONNECTING);
+  assert.ok(!call.endedRemotely);
+  call.stop();
+});
+
+test('a terminate before the monitor answers is still a failed call', async () => {
+  const hass = fakeHass();
+  const call = newCall(hass, { wantsVideo: false, autoMic: false, maxReconnects: 0 });
+  call.start();
+  await until(() => hass.subscriptions.length === 1);
+  hass.subscriptions[0].callback({ type: 'error', code: 'terminate', message: 'terminate' });
+  await settle();
+  assert.equal(call.state, CALL_STATE.ERROR);
+  assert.ok(!call.endedRemotely);
+});

@@ -353,8 +353,23 @@ export class BticinoCallSession {
         /* a candidate we cannot use is not fatal */
       }
     } else if (event.type === 'error') {
+      // The indoor monitor hung up (the device's terminate). Before its answer
+      // that is a failed offer; after it the call is over, and a reconnect
+      // would ring the monitor again. A live view of the entrance keeps
+      // reconnecting: the device ends those sessions on its own.
+      if (!this.wantsVideo && this._pc?.remoteDescription && /^(terminate|rescind)$/i.test(event.code || '')) {
+        this._endedByFarSide();
+        return;
+      }
       finish(new Error(event.message || event.code || 'signaling error'));
     }
+  }
+
+  /** The other side ended the call: close it, without reconnecting. */
+  _endedByFarSide() {
+    this.endedRemotely = true;
+    this._teardown();
+    this._set(CALL_STATE.CLOSED);
   }
 
   _sendCandidate(candidate) {

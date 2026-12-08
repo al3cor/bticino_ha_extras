@@ -110,3 +110,23 @@ test('the entrance not answering is still a device fault', async () => {
   instance._showError('Signaling timeout');
   assert.match(instance.shadowRoot.getElementById('error-msg').textContent, /did not respond in time/);
 });
+
+test('the monitor hanging up closes the call on the card and says who ended it', async () => {
+  const { instance } = card();
+  const notices = [];
+  instance._notify = (message) => notices.push(message);
+  instance._startCall('home');
+  const session = {
+    state: 'closed',
+    endedRemotely: true,
+    micActive: false,
+    stream: { getVideoTracks: () => [] },
+    stop: () => {},
+  };
+  instance._session = session;
+  instance.shadowRoot.getElementById('video').remove(); // no media in this stand-in
+  instance._onCallState(session);
+  assert.equal(instance._playing, false);
+  assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
+  assert.deepEqual(notices, ['Il monitor ha chiuso la chiamata.']);
+});

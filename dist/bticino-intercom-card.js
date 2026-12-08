@@ -270,8 +270,18 @@ var BticinoCallSession = class {
       } catch {
       }
     } else if (event.type === "error") {
+      if (!this.wantsVideo && this._pc?.remoteDescription && /^(terminate|rescind)$/i.test(event.code || "")) {
+        this._endedByFarSide();
+        return;
+      }
       finish(new Error(event.message || event.code || "signaling error"));
     }
+  }
+  /** The other side ended the call: close it, without reconnecting. */
+  _endedByFarSide() {
+    this.endedRemotely = true;
+    this._teardown();
+    this._set(CALL_STATE.CLOSED);
   }
   _sendCandidate(candidate) {
     this.hass.callWS({
@@ -849,6 +859,7 @@ var TRANSLATIONS = {
     home_call_ringing: "Calling the monitor…",
     home_call_live: "On the line · audio only",
     home_call_no_answer: "The monitor did not answer.",
+    home_call_ended: "The monitor ended the call.",
     connecting: "Connecting...",
     someone_at_door: "Someone at the door",
     answer: "Answer",
@@ -865,6 +876,7 @@ var TRANSLATIONS = {
     home_call_ringing: "Chiamata al monitor in corso…",
     home_call_live: "In linea · solo audio",
     home_call_no_answer: "Il monitor non ha risposto.",
+    home_call_ended: "Il monitor ha chiuso la chiamata.",
     call_external: "Esterno",
     connecting: "Connessione in corso...",
     someone_at_door: "Qualcuno alla porta",
@@ -2692,6 +2704,9 @@ var BticinoIntercomCard = class extends HTMLElement {
       this._setState(STATE.RECONNECTING);
     } else if (call.state === CALL_STATE.ERROR) {
       this._showError(call.error || "Connection failed");
+    } else if (call.state === CALL_STATE.CLOSED && call.endedRemotely) {
+      this._hangUp();
+      this._notify(_t("home_call_ended", this._lang));
     }
   }
   /** Once the picture is live, the still taken when it rang is in the way. */
