@@ -45,6 +45,8 @@ function card() {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+// the media panel's closing transition, after which it is emptied
+const panelClosed = () => new Promise((resolve) => setTimeout(resolve, 400));
 
 test('a call to the indoor monitor says so and shows no entrance still', async () => {
   const { instance, signed } = card();
@@ -88,7 +90,7 @@ test('hanging up a call to the monitor clears the monitor view', async () => {
   instance._startCall('home');
   await flush();
   instance._hangUp();
-  await flush();
+  await panelClosed();
   assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
 });
 
@@ -116,7 +118,11 @@ test('once the monitor did not answer, Dismiss takes the place of the actions', 
   assert.ok(haCard.classList.contains('home-ended'));
   root.getElementById('home-close').click();
   assert.equal(instance._playing, false);
+  assert.ok(haCard.classList.contains('home-ended'), 'the panel closes showing the missed call');
+  assert.ok(root.getElementById('error-overlay').classList.contains('visible'));
+  await panelClosed();
   assert.ok(!haCard.classList.contains('home-ended'), 'back to the card at rest, with its actions');
+  assert.ok(!root.getElementById('error-overlay').classList.contains('visible'));
   assert.ok(!haCard.classList.contains('expanded'));
 });
 
@@ -166,6 +172,7 @@ test('the monitor hanging up closes the call on the card and says who ended it',
   instance.shadowRoot.getElementById('video').remove(); // no media in this stand-in
   instance._onCallState(session);
   assert.equal(instance._playing, false);
+  await panelClosed();
   assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
   assert.deepEqual(notices, ['Il monitor ha chiuso la chiamata.']);
 });
@@ -181,5 +188,28 @@ test('a call to the monitor shows a red hang-up instead of the door actions', as
   assert.equal(hangUp.textContent.trim(), 'Riaggancia');
   hangUp.click();
   assert.equal(instance._playing, false);
+  await panelClosed();
   assert.ok(!root.querySelector('ha-card').classList.contains('home-call'), 'the door actions are back');
+});
+
+test('a new call while the panel still closes gets an emptied panel', async () => {
+  const { instance } = card();
+  instance._startCall('home');
+  instance._showError('terminate');
+  instance._dismissError();
+  instance._startCall('external');
+  const root = instance.shadowRoot;
+  assert.ok(!root.getElementById('error-overlay').classList.contains('visible'));
+  assert.ok(!root.querySelector('ha-card').classList.contains('home-ended'));
+  await panelClosed();
+  assert.ok(root.querySelector('ha-card').classList.contains('expanded'), 'the late reset leaves the new call alone');
+});
+
+test('the monitor panel keeps its last words while it closes', async () => {
+  const { instance } = card();
+  delete instance._setState;
+  instance._startCall('home');
+  instance._setState('live');
+  instance._hangUp();
+  assert.equal(instance.shadowRoot.getElementById('home-call-sub').textContent, 'In linea · solo audio');
 });

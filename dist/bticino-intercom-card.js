@@ -850,6 +850,7 @@ var GLASS_STYLES = `
  */
 var CARD_VERSION = VERSION;
 var DETACH_GRACE_MS = 5e3;
+var PANEL_CLOSE_MS = 350;
 var TRANSLATIONS = {
   en: {
     call: "Call",
@@ -2446,7 +2447,8 @@ var BticinoIntercomCard = class extends HTMLElement {
       this.shadowRoot?.getElementById("connecting-overlay")?.classList.remove("visible");
     }
     const homeSub = this.shadowRoot?.getElementById("home-call-sub");
-    if (homeSub) homeSub.textContent = _t(state === STATE.LIVE ? "home_call_live" : "home_call_ringing", this._lang);
+    if (homeSub && this._playing)
+      homeSub.textContent = _t(state === STATE.LIVE ? "home_call_live" : "home_call_ringing", this._lang);
     this._updateTabStates();
   }
   _updateTabStates() {
@@ -2488,7 +2490,6 @@ var BticinoIntercomCard = class extends HTMLElement {
     this._setState(STATE.ERROR);
   }
   _dismissError() {
-    this.shadowRoot?.getElementById("error-overlay")?.classList.remove("visible");
     this._hangUp();
   }
   _updateIdleOverlay() {
@@ -2592,6 +2593,7 @@ var BticinoIntercomCard = class extends HTMLElement {
    */
   _startCall(target = "external", { answer = false } = {}) {
     if (this._playing) return;
+    this._flushPanelReset();
     this._callTarget = this._activeIntercom?.call_home ? target : "external";
     const external = this._callTarget === "external";
     const explicit = external && (answer || this._autoAnswering);
@@ -2674,20 +2676,34 @@ var BticinoIntercomCard = class extends HTMLElement {
     this._clearRingState();
     this._hideControls();
     this._cleanup();
+    this.shadowRoot?.getElementById("connecting-overlay")?.classList.remove("visible");
+    this.shadowRoot?.querySelector("ha-card")?.classList.remove("expanded");
+    this._flushPanelReset();
+    this._panelResetTimer = setTimeout(() => this._flushPanelReset(true), PANEL_CLOSE_MS);
+    this._setState(STATE.IDLE);
+  }
+  /**
+   * Empty the closed panel. Run when it has closed, or at once (without
+   * `closed`) when a new call needs the panel before that.
+   */
+  _flushPanelReset(closed = false) {
+    if (!closed) {
+      if (!this._panelResetTimer) return;
+      clearTimeout(this._panelResetTimer);
+    }
+    this._panelResetTimer = null;
     const video = this.shadowRoot?.getElementById("video");
     if (video) {
       video.srcObject = null;
       video.style.display = "block";
     }
     this.shadowRoot?.getElementById("error-overlay")?.classList.remove("visible");
-    this.shadowRoot?.getElementById("connecting-overlay")?.classList.remove("visible");
     this.shadowRoot?.getElementById("idle-overlay")?.classList.remove("hidden");
     this.shadowRoot?.getElementById("call-overlay")?.classList.remove("hidden");
     const videoArea = this.shadowRoot?.getElementById("video-area");
     if (videoArea) videoArea.style.backgroundImage = "";
     this._updateIdleOverlay();
-    this.shadowRoot?.querySelector("ha-card")?.classList.remove("expanded", "home-call", "home-ended");
-    this._setState(STATE.IDLE);
+    this.shadowRoot?.querySelector("ha-card")?.classList.remove("home-call", "home-ended");
   }
   // ========== Mute / Mic / Fullscreen ==========
   _toggleMute() {
