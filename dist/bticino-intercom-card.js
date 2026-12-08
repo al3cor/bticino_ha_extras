@@ -858,7 +858,8 @@ var TRANSLATIONS = {
     home_call_title: "Indoor monitor",
     home_call_ringing: "Calling the monitor…",
     home_call_live: "On the line · audio only",
-    home_call_no_answer: "The monitor did not answer.",
+    home_call_no_answer: "No answer from the monitor",
+    home_call_no_answer_sub: "The indoor monitor rang, but nobody picked up.",
     home_call_ended: "The monitor ended the call.",
     home_call_hang_up: "Hang up",
     connecting: "Connecting...",
@@ -876,7 +877,8 @@ var TRANSLATIONS = {
     home_call_title: "Monitor di casa",
     home_call_ringing: "Chiamata al monitor in corso…",
     home_call_live: "In linea · solo audio",
-    home_call_no_answer: "Il monitor non ha risposto.",
+    home_call_no_answer: "Nessuna risposta dal monitor",
+    home_call_no_answer_sub: "Il monitor di casa ha squillato, ma nessuno ha risposto.",
     home_call_ended: "Il monitor ha chiuso la chiamata.",
     home_call_hang_up: "Riaggancia",
     call_external: "Esterno",
@@ -1253,6 +1255,17 @@ var CARD_STYLES = `
   }
   .error-overlay.visible { opacity: 1; pointer-events: auto; }
   .error-overlay .error-icon { width: 40px; height: 40px; fill: #ef5350; }
+  /* nobody picking up the monitor is not a fault: no red, no exclamation */
+  .error-overlay .unanswered-icon, .error-overlay .error-sub { display: none; }
+  .error-overlay.unanswered .error-icon { display: none; }
+  .error-overlay.unanswered .unanswered-icon {
+    display: block; --mdc-icon-size: 44px; color: var(--secondary-text-color, #9e9e9e);
+  }
+  .error-overlay.unanswered .error-msg { color: var(--primary-text-color); font-size: 15px; }
+  .error-overlay.unanswered .error-sub {
+    display: block; color: var(--secondary-text-color, #9e9e9e); font-size: 13px;
+    text-align: center; line-height: 1.4; max-width: 280px;
+  }
   .error-overlay .error-msg {
     color: #ef5350; font-size: 13px; font-weight: 500;
     text-align: center; line-height: 1.4; max-width: 280px;
@@ -1820,7 +1833,9 @@ var BticinoIntercomCard = class extends HTMLElement {
           </div>
           <div class="error-overlay" id="error-overlay">
             <svg class="error-icon" viewBox="0 0 24 24"><path d="M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg>
+            <ha-icon class="unanswered-icon" icon="mdi:phone-missed-outline"></ha-icon>
             <div class="error-msg" id="error-msg"></div>
+            <div class="error-sub" id="error-sub"></div>
             <button class="error-dismiss" id="error-dismiss">${_t("dismiss", this._lang)}</button>
           </div>
           <div class="video-controls" id="video-controls">
@@ -1935,7 +1950,9 @@ var BticinoIntercomCard = class extends HTMLElement {
               </div>
               <div class="error-overlay" id="error-overlay">
                 <svg class="error-icon" viewBox="0 0 24 24"><path d="M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg>
+                <ha-icon class="unanswered-icon" icon="mdi:phone-missed-outline"></ha-icon>
                 <div class="error-msg" id="error-msg"></div>
+                <div class="error-sub" id="error-sub"></div>
                 <button class="error-dismiss" id="error-dismiss">${_t("dismiss", this._lang)}</button>
               </div>
               <div class="g-vtag" id="g-vtag"><i></i><span></span></div>
@@ -2442,6 +2459,9 @@ var BticinoIntercomCard = class extends HTMLElement {
     const msgEl = this.shadowRoot?.getElementById("error-msg");
     const unanswered = !this._callWantsVideo && /signaling timeout|terminate|rescind/i.test(text);
     this.shadowRoot?.querySelector("ha-card")?.classList.remove("home-call");
+    overlay?.classList.toggle("unanswered", unanswered);
+    const subEl = this.shadowRoot?.getElementById("error-sub");
+    if (subEl) subEl.textContent = unanswered ? _t("home_call_no_answer_sub", this._lang) : "";
     if (overlay && msgEl) {
       msgEl.textContent = unanswered ? _t("home_call_no_answer", this._lang) : friendly ? friendly[1] : text;
       overlay.classList.add("visible");

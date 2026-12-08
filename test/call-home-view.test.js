@@ -101,14 +101,14 @@ test('nobody picking up the monitor is said as such, not as a fault', async () =
   const { instance } = card();
   instance._startCall('home');
   instance._showError('Signaling timeout');
-  assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Il monitor non ha risposto.');
+  assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Nessuna risposta dal monitor');
 });
 
 test('the monitor that stops ringing on its own was not answered either', async () => {
   const { instance } = card();
   instance._startCall('home');
   instance._showError('terminate');
-  assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Il monitor non ha risposto.');
+  assert.equal(instance.shadowRoot.getElementById('error-msg').textContent, 'Nessuna risposta dal monitor');
 });
 
 test('once the monitor did not answer, only Dismiss is left, not a hang-up', async () => {
@@ -118,11 +118,24 @@ test('once the monitor did not answer, only Dismiss is left, not a hang-up', asy
   assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
 });
 
+test('an unanswered monitor shows no fault: neutral icon and an explanation', async () => {
+  const { instance } = card();
+  instance._startCall('home');
+  instance._showError('terminate');
+  const root = instance.shadowRoot;
+  assert.ok(root.getElementById('error-overlay').classList.contains('unanswered'));
+  assert.equal(
+    root.getElementById('error-sub').textContent,
+    'Il monitor di casa ha squillato, ma nessuno ha risposto.',
+  );
+});
+
 test('the entrance not answering is still a device fault', async () => {
   const { instance } = card();
   instance._startCall('external');
   instance._showError('Signaling timeout');
   assert.match(instance.shadowRoot.getElementById('error-msg').textContent, /did not respond in time/);
+  assert.ok(!instance.shadowRoot.getElementById('error-overlay').classList.contains('unanswered'));
 });
 
 test('the monitor hanging up closes the call on the card and says who ended it', async () => {
