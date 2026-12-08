@@ -137,3 +137,17 @@ test('the monitor hanging up closes the call on the card and says who ended it',
   assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
   assert.deepEqual(notices, ['Il monitor ha chiuso la chiamata.']);
 });
+
+test('a call to the monitor shows a red hang-up instead of the door actions', async () => {
+  const { instance } = card();
+  instance._config.intercoms[0].actions = [{ entity: 'lock.gate', service: 'lock.unlock' }];
+  instance._render();
+  const root = instance.shadowRoot;
+  instance._startCall('home');
+  assert.ok(root.querySelector('ha-card').classList.contains('home-call'));
+  const hangUp = root.getElementById('home-hangup');
+  assert.equal(hangUp.textContent.trim(), 'Riaggancia');
+  hangUp.click();
+  assert.equal(instance._playing, false);
+  assert.ok(!root.querySelector('ha-card').classList.contains('home-call'), 'the door actions are back');
+});

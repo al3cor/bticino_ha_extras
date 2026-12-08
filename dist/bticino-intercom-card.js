@@ -860,6 +860,7 @@ var TRANSLATIONS = {
     home_call_live: "On the line · audio only",
     home_call_no_answer: "The monitor did not answer.",
     home_call_ended: "The monitor ended the call.",
+    home_call_hang_up: "Hang up",
     connecting: "Connecting...",
     someone_at_door: "Someone at the door",
     answer: "Answer",
@@ -877,6 +878,7 @@ var TRANSLATIONS = {
     home_call_live: "In linea · solo audio",
     home_call_no_answer: "Il monitor non ha risposto.",
     home_call_ended: "Il monitor ha chiuso la chiamata.",
+    home_call_hang_up: "Riaggancia",
     call_external: "Esterno",
     connecting: "Connessione in corso...",
     someone_at_door: "Qualcuno alla porta",
@@ -1369,6 +1371,17 @@ var CARD_STYLES = `
     display: flex; align-items: stretch; justify-content: center;
     gap: 6px; padding: 10px 12px 12px; position: relative;
   }
+  /* a call to the indoor monitor opens no door: its bar only hangs up */
+  .home-hangup { display: none; }
+  ha-card.home-call .action-bar > :not(.home-hangup) { display: none; }
+  ha-card.home-call .home-hangup {
+    display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px;
+    padding: 12px; border: none; border-radius: 12px; cursor: pointer;
+    background: var(--error-color, #db4437); color: #fff;
+    font-size: 1em; font-weight: 500;
+  }
+  .home-hangup-icon { display: flex; }
+  .home-hangup-icon svg { width: 24px; height: 24px; fill: currentColor; }
   .action-btn {
     flex: 1;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1823,6 +1836,7 @@ var BticinoIntercomCard = class extends HTMLElement {
         </div>
         </div>
         <div class="action-bar${this._config.action_layout === "compact" ? " compact" : ""}" id="action-bar">
+          <button class="home-hangup" id="home-hangup"><span class="home-hangup-icon">${ICON_HANGUP}</span>${_t("home_call_hang_up", this._lang)}</button>
           ${visibleActions.map((a, i) => this._renderActionBtn(a, i)).join("")}
           ${hasOverflow ? `<button class="action-btn" id="overflow-btn" title="More"><ha-icon icon="mdi:dots-vertical"></ha-icon><span class="action-label">...</span></button>` : ""}
           ${hasOverflow ? `<div class="overflow-popup" id="overflow-popup">${overflowActions.map((a, i) => this._renderOverflowItem(a, maxActions + i)).join("")}</div>` : ""}
@@ -2281,6 +2295,10 @@ var BticinoIntercomCard = class extends HTMLElement {
     videoArea?.addEventListener("mouseleave", () => this._hideControlsDelayed());
     this._bindSwipe(videoArea);
     this._bindSwipe($("content-row"));
+    $("home-hangup")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._hangUp();
+    });
     $("vc-hangup")?.addEventListener("click", (e) => {
       e.stopPropagation();
       this._hangUp();
