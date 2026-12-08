@@ -834,6 +834,8 @@ var TRANSLATIONS = {
     call: "Call",
     call_home: "Home",
     call_external: "Entrance",
+    home_call_title: "Indoor monitor",
+    home_call_sub: "Audio call: the entrance is not in this call",
     connecting: "Connecting...",
     someone_at_door: "Someone at the door",
     answer: "Answer",
@@ -846,6 +848,8 @@ var TRANSLATIONS = {
   it: {
     call: "Chiama",
     call_home: "Casa",
+    home_call_title: "Monitor di casa",
+    home_call_sub: "Chiamata solo audio: il posto esterno non è in linea",
     call_external: "Esterno",
     connecting: "Connessione in corso...",
     someone_at_door: "Qualcuno alla porta",
@@ -1101,6 +1105,35 @@ var CARD_STYLES = `
   }
   .warning-banner .dismiss-btn:hover { opacity: 1; }
 
+  .home-call-overlay {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    padding: 16px;
+    color: var(--primary-text-color);
+    background: var(--secondary-background-color, #1c1c1c);
+  }
+  .home-call-overlay ha-icon {
+    --mdc-icon-size: 48px;
+    color: var(--primary-color);
+  }
+  .home-call-title {
+    font-size: 1.1em;
+    font-weight: 500;
+  }
+  .home-call-sub {
+    font-size: 0.85em;
+    opacity: 0.7;
+  }
+  ha-card.home-call .home-call-overlay {
+    display: flex;
+  }
   .video-area {
     position: relative;
     width: 100%;
@@ -1728,6 +1761,7 @@ var BticinoIntercomCard = class extends HTMLElement {
           <div class="video-area" id="video-area">
           <video id="video" autoplay playsinline></video>
           <div class="idle-overlay" id="idle-overlay"><ha-icon icon="mdi:doorbell-video" style="--mdc-icon-size:36px;opacity:0.25"></ha-icon><div class="idle-name">${this._esc(this._activeIntercom.name)}</div></div>
+          <div class="home-call-overlay" id="home-call-overlay"><ha-icon icon="mdi:home-sound-in-outline"></ha-icon><div class="home-call-title">${_t("home_call_title", this._lang)}</div><div class="home-call-sub">${_t("home_call_sub", this._lang)}</div></div>
           <div class="call-overlay" id="call-overlay"><div class="call-btn">${ICON_PHONE}</div></div>
           <div class="connecting-overlay" id="connecting-overlay">
             <div class="connecting-rings">
@@ -2376,7 +2410,12 @@ var BticinoIntercomCard = class extends HTMLElement {
     const videoArea = this.shadowRoot?.getElementById("video-area");
     if (!videoArea || !this._hass || !this._activeIntercom?.camera) return;
     if (this._glass && !this._playing) return;
+    if (this._playing && !this._callWantsVideo) {
+      videoArea.style.backgroundImage = "";
+      return;
+    }
     this._hass.callWS({ type: "auth/sign_path", path: `/api/camera_proxy/${this._activeIntercom.camera}`, expires: 300 }).then(({ path }) => {
+      if (this._playing && !this._callWantsVideo) return;
       videoArea.style.backgroundImage = `url(${path})`;
       videoArea.style.backgroundSize = "contain";
       videoArea.style.backgroundPosition = "center";
@@ -2466,7 +2505,9 @@ var BticinoIntercomCard = class extends HTMLElement {
     this._answeringRing = explicit || external && this._ringsNow();
     if (explicit) this._takeRing();
     else if (this._answeringRing) this._previewRing();
-    this.shadowRoot?.querySelector("ha-card")?.classList.add("expanded");
+    const card = this.shadowRoot?.querySelector("ha-card");
+    card?.classList.add("expanded");
+    card?.classList.toggle("home-call", !this._callWantsVideo);
     this._wantPlay = true;
     this._playing = true;
     this.shadowRoot?.getElementById("idle-overlay")?.classList.add("hidden");
@@ -2550,7 +2591,7 @@ var BticinoIntercomCard = class extends HTMLElement {
     const videoArea = this.shadowRoot?.getElementById("video-area");
     if (videoArea) videoArea.style.backgroundImage = "";
     this._updateIdleOverlay();
-    this.shadowRoot?.querySelector("ha-card")?.classList.remove("expanded");
+    this.shadowRoot?.querySelector("ha-card")?.classList.remove("expanded", "home-call");
     this._setState(STATE.IDLE);
   }
   // ========== Mute / Mic / Fullscreen ==========

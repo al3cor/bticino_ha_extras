@@ -1,0 +1,88 @@
+// A call to the indoor monitor (Call Home) carries no picture. The view must
+// say it is the monitor, and must not show the entrance's still behind it,
+// or the call looks like one with the entrance.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Window } from 'happy-dom';
+
+const window = new Window({ url: 'https://ha.example.test/' });
+for (const key of ['document', 'customElements', 'HTMLElement', 'CustomEvent', 'Event', 'Node']) {
+  globalThis[key] = window[key];
+}
+globalThis.window = window;
+Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
+globalThis.history = window.history;
+
+await import(pathToFileURL(process.env.CARD_FILE || path.resolve('src/bticino-intercom-card.js')).href);
+const Card = window.customElements.get('bticino-intercom-card');
+
+function card() {
+  const instance = new Card();
+  const signed = [];
+  instance.setConfig({
+    intercoms: [{ name: 'Front', camera: 'camera.front', call_home: 'camera.front_home', actions: [] }],
+  });
+  instance._hass = {
+    language: 'it',
+    states: {},
+    entities: {},
+    devices: {},
+    callWS: async (msg) => {
+      signed.push(msg.path);
+      return { path: `${msg.path}?signed` };
+    },
+  };
+  instance._lang = 'it';
+  instance._render();
+  signed.length = 0; // the still shown at rest
+  instance._connect = () => {
+    instance._session = { stop: () => {} };
+  };
+  instance._setState = () => {};
+  return { instance, signed };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('a call to the indoor monitor says so and shows no entrance still', async () => {
+  const { instance, signed } = card();
+  instance._startCall('home');
+  await flush();
+  const root = instance.shadowRoot;
+  assert.ok(root.querySelector('ha-card').classList.contains('home-call'));
+  assert.equal(root.querySelector('.home-call-title').textContent, 'Monitor di casa');
+  assert.deepEqual(signed, [], 'the entrance camera is not fetched');
+  assert.equal(root.getElementById('video-area').style.backgroundImage, '');
+});
+
+test('a call to the entrance keeps its still and no monitor label', async () => {
+  const { instance, signed } = card();
+  instance._startCall('external');
+  await flush();
+  const root = instance.shadowRoot;
+  assert.ok(!root.querySelector('ha-card').classList.contains('home-call'));
+  assert.deepEqual(signed, ['/api/camera_proxy/camera.front']);
+});
+
+test('a still asked for at rest does not land on a call to the monitor', async () => {
+  const { instance } = card();
+  let resolveStill;
+  instance._hass.callWS = () => new Promise((resolve) => (resolveStill = resolve));
+  instance._loadPosterBackground(); // at rest
+  instance._startCall('home');
+  resolveStill({ path: '/api/camera_proxy/camera.front?signed' });
+  await flush();
+  assert.equal(instance.shadowRoot.getElementById('video-area').style.backgroundImage, '');
+});
+
+test('hanging up a call to the monitor clears the monitor view', async () => {
+  const { instance } = card();
+  instance._startCall('home');
+  await flush();
+  instance._hangUp();
+  await flush();
+  assert.ok(!instance.shadowRoot.querySelector('ha-card').classList.contains('home-call'));
+});
