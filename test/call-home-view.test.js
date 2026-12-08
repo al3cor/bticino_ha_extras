@@ -116,8 +116,10 @@ test('once the monitor did not answer, Dismiss takes the place of the actions', 
   const haCard = root.querySelector('ha-card');
   assert.ok(!haCard.classList.contains('home-call'), 'no hang-up left');
   assert.ok(haCard.classList.contains('home-ended'));
+  assert.ok(haCard.classList.contains('bar-close'));
   root.getElementById('home-close').click();
   assert.equal(instance._playing, false);
+  assert.ok(!haCard.classList.contains('bar-close'), 'the actions are back at once');
   assert.ok(haCard.classList.contains('home-ended'), 'the panel closes showing the missed call');
   assert.ok(root.getElementById('error-overlay').classList.contains('visible'));
   await panelClosed();
@@ -186,10 +188,13 @@ test('a call to the monitor shows a red hang-up instead of the door actions', as
   assert.ok(root.querySelector('ha-card').classList.contains('home-call'));
   const hangUp = root.getElementById('home-hangup');
   assert.equal(hangUp.textContent.trim(), 'Riaggancia');
+  assert.ok(root.querySelector('ha-card').classList.contains('bar-hangup'));
   hangUp.click();
   assert.equal(instance._playing, false);
+  assert.ok(!root.querySelector('ha-card').classList.contains('bar-hangup'), 'the door actions are back at once');
+  assert.ok(root.querySelector('ha-card').classList.contains('home-call'), 'while the panel closes as it was');
   await panelClosed();
-  assert.ok(!root.querySelector('ha-card').classList.contains('home-call'), 'the door actions are back');
+  assert.ok(!root.querySelector('ha-card').classList.contains('home-call'));
 });
 
 test('a new call while the panel still closes gets an emptied panel', async () => {

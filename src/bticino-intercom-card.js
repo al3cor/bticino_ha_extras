@@ -621,8 +621,8 @@ const CARD_STYLES = `
   }
   /* a call to the indoor monitor opens no door: its bar only hangs up */
   .home-hangup { display: none; }
-  ha-card.home-call .action-bar > :not(.home-hangup) { display: none; }
-  ha-card.home-call .home-hangup {
+  ha-card.bar-hangup .action-bar > :not(.home-hangup) { display: none; }
+  ha-card.bar-hangup .home-hangup {
     display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px;
     padding: 12px; border: none; border-radius: 12px; cursor: pointer;
     background: var(--error-color, #db4437); color: #fff;
@@ -631,14 +631,16 @@ const CARD_STYLES = `
   .home-hangup-icon { display: flex; }
   /* a call to the monitor that nobody answered: one way back, where the actions were */
   .home-close { display: none; }
-  ha-card.home-ended .action-bar > :not(.home-close) { display: none; }
-  ha-card.home-ended .home-close {
+  ha-card.bar-close .action-bar > :not(.home-close) { display: none; }
+  ha-card.bar-close .home-close {
     display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px;
     padding: 12px; border: none; border-radius: 12px; cursor: pointer;
     background: var(--secondary-background-color, rgba(127,127,127,0.15));
     color: var(--primary-text-color); font-size: 1em; font-weight: 500;
   }
   ha-card.home-ended .error-overlay.unanswered .error-dismiss { display: none; }
+  /* (the bar follows bar-hangup / bar-close, which change at once; the panel's
+     home-call / home-ended wait until it has closed) */
   .home-hangup-icon svg { width: 24px; height: 24px; fill: currentColor; }
   .action-btn {
     flex: 1;
@@ -1832,8 +1834,10 @@ class BticinoIntercomCard extends HTMLElement {
     // more. An unanswered call to the monitor puts its Dismiss where the actions
     // were; any other failure gives the bar its actions back.
     const card = this.shadowRoot?.querySelector('ha-card');
-    card?.classList.remove('home-call');
-    card?.classList.toggle('home-ended', unanswered && !!this.shadowRoot?.getElementById('home-close'));
+    card?.classList.remove('home-call', 'bar-hangup');
+    const closeInBar = unanswered && !!this.shadowRoot?.getElementById('home-close');
+    card?.classList.toggle('home-ended', closeInBar);
+    card?.classList.toggle('bar-close', closeInBar);
     this.shadowRoot?.getElementById('connecting-overlay')?.classList.remove('visible');
     overlay?.classList.toggle('unanswered', unanswered);
     const subEl = this.shadowRoot?.getElementById('error-sub');
@@ -1989,6 +1993,7 @@ class BticinoIntercomCard extends HTMLElement {
     const card = this.shadowRoot?.querySelector('ha-card');
     card?.classList.add('expanded');
     card?.classList.toggle('home-call', !this._callWantsVideo);
+    card?.classList.toggle('bar-hangup', !this._callWantsVideo);
     this._wantPlay = true;
     this._playing = true;
 
@@ -2071,7 +2076,8 @@ class BticinoIntercomCard extends HTMLElement {
     // call) and is emptied once closed: emptied first, it flashed black, or the
     // entrance still, while it closed.
     this.shadowRoot?.getElementById('connecting-overlay')?.classList.remove('visible');
-    this.shadowRoot?.querySelector('ha-card')?.classList.remove('expanded');
+    // the bar is outside the closing panel: its actions come back at once
+    this.shadowRoot?.querySelector('ha-card')?.classList.remove('expanded', 'bar-hangup', 'bar-close');
     this._flushPanelReset();
     this._panelResetTimer = setTimeout(() => this._flushPanelReset(true), PANEL_CLOSE_MS);
     this._setState(STATE.IDLE);
