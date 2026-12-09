@@ -6,6 +6,22 @@
 [![GitHub Issues](https://img.shields.io/github/issues/k-the-hidden-hero/bticino_intercom)](https://github.com/k-the-hidden-hero/bticino_intercom/issues)
 [![License](https://img.shields.io/github/license/k-the-hidden-hero/bticino_ha_extras)](LICENSE)
 
+> [!IMPORTANT]
+> **Unofficial fork.** This is [k-the-hidden-hero/bticino_ha_extras](https://github.com/k-the-hidden-hero/bticino_ha_extras)
+> (MIT) with the Classe 300 EOS card of [fedem95](https://github.com/fedem95/bticino_ha_extras) (answering calls,
+> branch `eos-card-main`), plus the changes below, tested on a Classe 300 EOS. All credit for the card goes to them;
+> the changes here are meant to be proposed upstream. Branch `al3cor`; install it from HACS as a custom repository
+> (type *Dashboard*): `https://github.com/al3cor/bticino_ha_extras`. It goes with the integration of
+> [al3cor/bticino_intercom](https://github.com/al3cor/bticino_intercom).
+>
+> Changes on top of fedem95's `eos-card-main`:
+> - a call to the indoor monitor (Call Home) shows the monitor, not the entrance's still, with a red hang-up button
+>   instead of the door actions; it rings for as long as the integration waits;
+> - the monitor hanging up ends the call instead of ringing it again; an unanswered call is shown as a missed call,
+>   with Dismiss where the actions were;
+> - no black flash or entrance still when a call closes, and the action bar comes back at once;
+> - every text of the cards in one file per language, in the 15 languages of the integration.
+
 Custom Lovelace card and companion resources for the [BTicino Intercom](https://github.com/k-the-hidden-hero/bticino_intercom) Home Assistant integration. Live WebRTC video with two-way audio, call history, multi-intercom support, and incoming call notifications.
 
 ## What's Included
