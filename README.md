@@ -23,6 +23,9 @@
 > - every text of the cards in one file per language, in the 15 languages of the integration.
 > - from [#20](https://github.com/k-the-hidden-hero/bticino_ha_extras/pull/20) by j-a-n, adapted: a signaling error after the answer ends the call; a device's *terminate* ends a ring call as hung up, while a live view still reconnects;
 > - from [#21](https://github.com/k-the-hidden-hero/bticino_ha_extras/pull/21) by j-a-n: call audio plays on its own element, so it is heard even when the video sends no frame.
+>
+> **Problems**: [open an issue here](https://github.com/al3cor/bticino_ha_extras/issues/new/choose) with the browser,
+> the versions and the browser console (the form asks for them).
 
 Custom Lovelace card and companion resources for the [BTicino Intercom](https://github.com/k-the-hidden-hero/bticino_intercom) Home Assistant integration. Live WebRTC video with two-way audio, call history, multi-intercom support, and incoming call notifications.
 

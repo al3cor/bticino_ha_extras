@@ -1,0 +1,61 @@
+name: Problem report
+description: Something does not work with the intercom card of this fork
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! This is the **al3cor fork** of the card (k-the-hidden-hero's card + fedem95's
+        Classe 300 EOS work + the changes listed in the README). Remove names and tokens from what you paste.
+  - type: dropdown
+    id: card
+    attributes:
+      label: Card
+      options:
+        - custom:bticino-intercom-card
+        - custom:bticino-100x-card
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      placeholder: e.g. Chrome 131 on Android, HA Companion app on iPhone, Edge on Windows
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: The card prints its version in the browser console; the integration's is in Settings → Devices.
+      placeholder: e.g. card 2026.12.1, integration 2.0.5.4, HA 2026.12.1
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Intercom
+      options:
+        - Classe 300 EOS (BNCX)
+        - Classe 300X (BNC3)
+        - Classe 100X (BNC1)
+        - EasyKit (BDIY)
+        - Other / not sure
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Live view, answering a ring, Call Home, door, microphone, sound...
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Card configuration (YAML)
+      render: yaml
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console
+      description: Lines from the browser's developer console while it happens (F12 → Console).
+      render: text
