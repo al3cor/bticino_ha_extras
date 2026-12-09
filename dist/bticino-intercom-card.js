@@ -226,7 +226,12 @@ var BticinoCallSession = class {
     return new Promise((resolve, reject) => {
       let settled = false;
       const finish = (err) => {
-        if (settled) return;
+        if (settled) {
+          if (!err || !this._current(attempt)) return;
+          if (!err.endsSession) this._fail(err.message);
+          else if (this._ringCall) this._endedByFarSide();
+          return;
+        }
         settled = true;
         clearTimeout(this._signalTimer);
         this._signalTimer = null;
@@ -274,7 +279,9 @@ var BticinoCallSession = class {
         this._endedByFarSide();
         return;
       }
-      finish(new Error(event.message || event.code || "signaling error"));
+      const error = new Error(event.message || event.code || "signaling error");
+      error.endsSession = /^(terminate|rescind)$/i.test(event.code || "");
+      finish(error);
     }
   }
   /** The other side ended the call: close it, without reconnecting. */

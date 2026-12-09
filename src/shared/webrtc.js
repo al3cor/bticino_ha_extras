@@ -302,7 +302,18 @@ export class BticinoCallSession {
     return new Promise((resolve, reject) => {
       let settled = false;
       const finish = (err) => {
-        if (settled) return;
+        if (settled) {
+          // Applying the answer finishes negotiation, but the subscription
+          // keeps delivering errors (#20, j-a-n): they end the call.
+          // A device's terminate or rescind ends a call opened on a ring as
+          // hung up by the other side, without dialling again; a live view
+          // of the entrance reconnects after it (the device ends those
+          // sessions on its own). The indoor monitor's is handled before this.
+          if (!err || !this._current(attempt)) return;
+          if (!err.endsSession) this._fail(err.message);
+          else if (this._ringCall) this._endedByFarSide();
+          return;
+        }
         settled = true;
         clearTimeout(this._signalTimer);
         this._signalTimer = null;
@@ -361,7 +372,9 @@ export class BticinoCallSession {
         this._endedByFarSide();
         return;
       }
-      finish(new Error(event.message || event.code || 'signaling error'));
+      const error = new Error(event.message || event.code || 'signaling error');
+      error.endsSession = /^(terminate|rescind)$/i.test(event.code || '');
+      finish(error);
     }
   }
 
