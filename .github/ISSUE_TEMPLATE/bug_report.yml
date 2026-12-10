@@ -28,7 +28,7 @@ body:
     attributes:
       label: Versions
       description: The card prints its version in the browser console; the integration's is in Settings → Devices.
-      placeholder: e.g. card 2026.12.1, integration 2.0.5.4, HA 2026.12.1
+      placeholder: e.g. card 2026.12.2, integration 2.0.5.6, HA 2026.12.1
     validations:
       required: true
   - type: dropdown
