@@ -64,6 +64,9 @@ const CARD_VERSION = VERSION;
 const DETACH_GRACE_MS = 5000;
 // How long the media panel takes to close (.media-wrapper's transition).
 const PANEL_CLOSE_MS = 350;
+// The entrance still behind a call is signed for 300 s and signed again after
+// this long, so the URL in use never expires.
+const POSTER_RESIGN_MS = 240 * 1000;
 
 // ---------------------------------------------------------------------------
 // i18n: the texts live in src/i18n/<language>.js, section "card"
@@ -1736,17 +1739,57 @@ class BticinoIntercomCard extends HTMLElement {
       videoArea.style.backgroundImage = '';
       return;
     }
+    // Signed once per call, not on every hass update: a new signature is a new
+    // URL, and the browser dropped the background and downloaded it again about
+    // once a second, so the still blinked while the call was connecting.
+    const camera = this._activeIntercom.camera;
+    const signed = this._posterSigned;
+    if (signed?.camera === camera && Date.now() - signed.at < POSTER_RESIGN_MS) {
+      if (signed.shown && videoArea.style.backgroundImage !== `url("${signed.path}")`) {
+        this._showPoster(videoArea, signed.path);
+      }
+      return;
+    }
+    if (this._posterPending === camera) return;
+    this._posterPending = camera;
+    const call = this._posterCall;
     this._hass
-      .callWS({ type: 'auth/sign_path', path: `/api/camera_proxy/${this._activeIntercom.camera}`, expires: 300 })
-      .then(({ path }) => {
-        // a still asked for at rest must not land on a call to the monitor
-        if (this._playing && !this._callWantsVideo) return;
-        videoArea.style.backgroundImage = `url(${path})`;
-        videoArea.style.backgroundSize = 'contain';
-        videoArea.style.backgroundPosition = 'center';
-        videoArea.style.backgroundRepeat = 'no-repeat';
+      .callWS({ type: 'auth/sign_path', path: `/api/camera_proxy/${camera}`, expires: 300 })
+      .then(async ({ path }) => {
+        const entry = { camera, path, at: Date.now(), shown: false };
+        if (call === this._posterCall) this._posterSigned = entry;
+        // swapped only once loaded: a still that fails keeps the one shown
+        await this._preloadPoster(path);
+        // a still asked for before a hang-up, a new call, a switch to the
+        // monitor or to another entrance must not land on what is shown now
+        if (call !== this._posterCall || !this._playing || !this._callWantsVideo) return;
+        if (this._activeIntercom?.camera !== camera) return;
+        entry.shown = true;
+        this._showPoster(videoArea, path);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (call === this._posterCall && this._posterPending === camera) this._posterPending = null;
+      });
+  }
+
+  _showPoster(videoArea, path) {
+    videoArea.style.backgroundImage = `url("${path}")`;
+    videoArea.style.backgroundSize = 'contain';
+    videoArea.style.backgroundPosition = 'center';
+    videoArea.style.backgroundRepeat = 'no-repeat';
+  }
+
+  /** Resolves once the browser holds the still, rejects if it cannot load. */
+  _preloadPoster(path) {
+    const ImageCtor = globalThis.Image;
+    if (!ImageCtor) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const img = new ImageCtor();
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('poster'));
+      img.src = path;
+    });
   }
 
   _updateActionStates() {
@@ -1856,6 +1899,10 @@ class BticinoIntercomCard extends HTMLElement {
     this._playing = true;
 
     this.shadowRoot?.getElementById('idle-overlay')?.classList.add('hidden');
+    // each call shows a fresh still; within the call it is kept
+    this._posterCall = (this._posterCall || 0) + 1;
+    this._posterSigned = null;
+    this._posterPending = null;
     this._loadPosterBackground();
     this.shadowRoot?.getElementById('call-overlay')?.classList.add('hidden');
     this.shadowRoot?.getElementById('connecting-overlay')?.classList.add('visible');

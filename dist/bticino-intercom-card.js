@@ -4054,6 +4054,7 @@ var GLASS_STYLES = `
 var CARD_VERSION = VERSION;
 var DETACH_GRACE_MS = 5e3;
 var PANEL_CLOSE_MS = 350;
+var POSTER_RESIGN_MS = 240 * 1e3;
 function _t(key, lang2, vars) {
   return translate("card", key, lang2, vars);
 }
@@ -5571,13 +5572,45 @@ var BticinoIntercomCard = class extends HTMLElement {
       videoArea.style.backgroundImage = "";
       return;
     }
-    this._hass.callWS({ type: "auth/sign_path", path: `/api/camera_proxy/${this._activeIntercom.camera}`, expires: 300 }).then(({ path }) => {
-      if (this._playing && !this._callWantsVideo) return;
-      videoArea.style.backgroundImage = `url(${path})`;
-      videoArea.style.backgroundSize = "contain";
-      videoArea.style.backgroundPosition = "center";
-      videoArea.style.backgroundRepeat = "no-repeat";
+    const camera = this._activeIntercom.camera;
+    const signed = this._posterSigned;
+    if (signed?.camera === camera && Date.now() - signed.at < POSTER_RESIGN_MS) {
+      if (signed.shown && videoArea.style.backgroundImage !== `url("${signed.path}")`) {
+        this._showPoster(videoArea, signed.path);
+      }
+      return;
+    }
+    if (this._posterPending === camera) return;
+    this._posterPending = camera;
+    const call = this._posterCall;
+    this._hass.callWS({ type: "auth/sign_path", path: `/api/camera_proxy/${camera}`, expires: 300 }).then(async ({ path }) => {
+      const entry = { camera, path, at: Date.now(), shown: false };
+      if (call === this._posterCall) this._posterSigned = entry;
+      await this._preloadPoster(path);
+      if (call !== this._posterCall || !this._playing || !this._callWantsVideo) return;
+      if (this._activeIntercom?.camera !== camera) return;
+      entry.shown = true;
+      this._showPoster(videoArea, path);
     }).catch(() => {
+    }).finally(() => {
+      if (call === this._posterCall && this._posterPending === camera) this._posterPending = null;
+    });
+  }
+  _showPoster(videoArea, path) {
+    videoArea.style.backgroundImage = `url("${path}")`;
+    videoArea.style.backgroundSize = "contain";
+    videoArea.style.backgroundPosition = "center";
+    videoArea.style.backgroundRepeat = "no-repeat";
+  }
+  /** Resolves once the browser holds the still, rejects if it cannot load. */
+  _preloadPoster(path) {
+    const ImageCtor = globalThis.Image;
+    if (!ImageCtor) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const img = new ImageCtor();
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("poster"));
+      img.src = path;
     });
   }
   _updateActionStates() {
@@ -5670,6 +5703,9 @@ var BticinoIntercomCard = class extends HTMLElement {
     this._wantPlay = true;
     this._playing = true;
     this.shadowRoot?.getElementById("idle-overlay")?.classList.add("hidden");
+    this._posterCall = (this._posterCall || 0) + 1;
+    this._posterSigned = null;
+    this._posterPending = null;
     this._loadPosterBackground();
     this.shadowRoot?.getElementById("call-overlay")?.classList.add("hidden");
     this.shadowRoot?.getElementById("connecting-overlay")?.classList.add("visible");
