@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # the whole history and the tags: the notes fall back to the commits since the previous tag
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -51,10 +54,15 @@ jobs:
             echo "PRERELEASE=false" >> $GITHUB_ENV
           fi
 
+      # what the Home Assistant Marketplace shows in the update dialog
+      - name: Release notes from CHANGELOG.md
+        run: bash .github/scripts/release_notes.sh "$VERSION" > release_notes.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: Release ${{ env.VERSION }}
+          body_path: release_notes.md
           generate_release_notes: true
           draft: false
           prerelease: ${{ env.PRERELEASE == 'true' }}
