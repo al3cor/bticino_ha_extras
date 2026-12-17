@@ -10,7 +10,7 @@
 > **Unofficial fork.** This is [k-the-hidden-hero/bticino_ha_extras](https://github.com/k-the-hidden-hero/bticino_ha_extras)
 > (MIT) with the Classe 300 EOS card of [fedem95](https://github.com/fedem95/bticino_ha_extras) (answering calls,
 > branch `eos-card-main`), plus the changes below, tested on a Classe 300 EOS. All credit for the card goes to them;
-> the changes here are meant to be proposed upstream. Branch `al3cor`; install it from HACS as a custom repository
+> anyone is welcome to take the changes here. Branch `al3cor`; install it from HACS as a custom repository
 > (type *Dashboard*): `https://github.com/al3cor/bticino_ha_extras`. It goes with the integration of
 > [al3cor/bticino_intercom](https://github.com/al3cor/bticino_intercom).
 >
@@ -26,6 +26,14 @@
 >
 > **Problems**: [open an issue here](https://github.com/al3cor/bticino_ha_extras/issues/new/choose) with the browser,
 > the versions and the browser console (the form asks for them).
+
+## Related projects
+
+They work together, with the same Netatmo account; install only what you use.
+
+- [BTicino Intercom (Classe 300 EOS, fork al3cor)](https://github.com/al3cor/bticino_intercom): the integration for the intercom, with doorbell and calls, door locks, voicemail and welcome message.
+- [BTicino Intercom Card (Classe 300 EOS, fork al3cor)](https://github.com/al3cor/bticino_ha_extras) *(this project)*: the dashboard card, with live video and two-way audio, answering calls and the call history.
+- [Netatmo Cameras (push)](https://github.com/al3cor/netatmo_camera_push): the integration for the Netatmo cameras of the same home (such as the Smart Outdoor Camera), with detections, live video, recordings and timelapse.
 
 Custom Lovelace card and companion resources for the [BTicino Intercom](https://github.com/k-the-hidden-hero/bticino_intercom) Home Assistant integration. Live WebRTC video with two-way audio, call history, multi-intercom support, and incoming call notifications.
 
