@@ -61,6 +61,38 @@ async function requestMicrophone() {
 }
 const RECONNECT_DELAY = 2000;
 const MAX_RECONNECTS = 3;
+const AUDIO_RTP_WAIT = 1200;
+const AUDIO_RTP_POLL = 75;
+
+/**
+ * Give the device a chance to receive our audio before a ring is taken: some
+ * open the call without the card's audio when no packet has reached them yet,
+ * and the visitor hears nothing (from j-a-n, k-the-hidden-hero/bticino_ha_extras#27).
+ */
+async function waitForOutgoingAudio(pc, isCurrent) {
+  let timer;
+  let expired = false;
+  const deadline = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      expired = true;
+      resolve();
+    }, AUDIO_RTP_WAIT);
+  });
+  try {
+    while (!expired && isCurrent()) {
+      const stats = await Promise.race([pc.getStats(), deadline]);
+      if (!stats) return;
+      for (const row of stats.values()) {
+        if (row.type === 'outbound-rtp' && (row.kind || row.mediaType) === 'audio' && row.packetsSent > 0) return;
+      }
+      await Promise.race([new Promise((resolve) => setTimeout(resolve, AUDIO_RTP_POLL)), deadline]);
+    }
+  } catch {
+    // Some clients cannot supply RTP statistics. The connected peer still works.
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Answering a ring, both sides have offered: the intercom in its incoming-call
@@ -435,8 +467,15 @@ export class BticinoCallSession {
     this._sendAnswer();
   }
 
-  _sendAnswer() {
-    if (!this._answerWanted || this._answerSent || this.state !== CALL_STATE.LIVE || !this._sessionId) return;
+  async _sendAnswer() {
+    const ready = () => this._answerWanted && !this._answerSent && this.state === CALL_STATE.LIVE && this._sessionId;
+    if (!ready()) return;
+    const pc = this._pc;
+    const attempt = this._attempt;
+    const isCurrent = () => this._current(attempt) && this._pc === pc;
+    if (pc?.getStats) await waitForOutgoingAudio(pc, isCurrent);
+    // Hung up, reconnected (which asks again) or already sent during the wait.
+    if (!isCurrent() || !ready()) return;
     this._answerSent = true;
     this.hass
       .callWS({ type: `${DOMAIN}/call/unmute`, entity_id: this.entityId, session_id: this._sessionId })

@@ -7,6 +7,12 @@ Il titolo di ogni versione (`## vAAAA.MM.N (GG/MM/AAAA)`) deve iniziare col nome
 sezione diventa la descrizione della release su GitHub, che il Marketplace di Home Assistant mostra nella finestra
 dell'aggiornamento. Si scrive per chi usa la scheda, in parole semplici.
 
+## v2026.12.4 (24/12/2026)
+
+### Corretto
+- Rispondendo da una notifica, chi suona poteva non sentirti: ora la scheda prende la chiamata solo quando il tuo audio
+  sta già partendo, aspettando al massimo poco più di un secondo (dalla scheda originale, di j-a-n).
+
 ## v2026.12.3 (17/12/2026)
 
 ### Corretto

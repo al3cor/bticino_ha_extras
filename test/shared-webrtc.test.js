@@ -678,6 +678,54 @@ test('an answer during a live preview is sent at once', async () => {
   call.stop();
 });
 
+const audioStats = (packetsSent) => new Map([['out', { type: 'outbound-rtp', kind: 'audio', packetsSent }]]);
+
+test('taking a ring waits for our audio to leave the browser', async () => {
+  const hass = fakeHass({ connected: () => Promise.resolve(null) });
+  const call = newCall(hass, { autoMic: false, answersRing: true });
+  call.start();
+  call.answer();
+  await answer(hass, 'session-1');
+  let packets = 0;
+  peers.at(-1).getStats = async () => audioStats(packets);
+  peers.at(-1).becomes('connected');
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.deepEqual(unmutes(hass), [], 'no packet has left yet');
+  // a second tap during the wait must not make two of the one toggle
+  call.answer();
+  packets = 1;
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(unmutes(hass).length, 1);
+  call.stop();
+});
+
+test('statistics that never show audio do not hold the answer back for good', async () => {
+  const hass = fakeHass({ connected: () => Promise.resolve(null) });
+  const call = newCall(hass, { autoMic: false, answersRing: true });
+  call.start();
+  call.answer();
+  await answer(hass, 'session-1');
+  peers.at(-1).getStats = () => new Promise(() => {});
+  peers.at(-1).becomes('connected');
+  await new Promise((resolve) => setTimeout(resolve, 1400));
+  assert.equal(unmutes(hass).length, 1);
+  call.stop();
+});
+
+test('a call hung up while waiting for the audio is not taken', async () => {
+  const hass = fakeHass({ connected: () => Promise.resolve(null) });
+  const call = newCall(hass, { autoMic: false, answersRing: true });
+  call.start();
+  call.answer();
+  await answer(hass, 'session-1');
+  peers.at(-1).getStats = async () => audioStats(0);
+  peers.at(-1).becomes('connected');
+  await settle();
+  call.stop();
+  await new Promise((resolve) => setTimeout(resolve, 1400));
+  assert.deepEqual(unmutes(hass), []);
+});
+
 // --- a ring that cannot connect is reported, not retried as a live view ---
 
 test('a ring call that never connects fails clearly instead of offering again', async () => {
